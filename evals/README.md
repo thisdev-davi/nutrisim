@@ -122,14 +122,14 @@ Vereditos com `falha` ficam fora das taxas de consistência e de robustez, e o r
 
 ## Runner
 
-O runner faz as perguntas do roteiro de cada ficha ao paciente, manda cada resposta ao juiz e grava o resultado. A lógica está em `backend/app/eval/runner.py` (para passar pelo lint e pelos testes da CI), e `scripts/rodar_eval.py` é só o comando:
+O runner faz as perguntas do roteiro de cada ficha ao paciente, manda cada resposta ao juiz e grava o resultado. A lógica está em `backend/app/eval/runner.py` (para passar pelo lint e pelos testes da CI), e o comando roda o módulo de dentro de `backend/`:
 
 ```bash
 cd backend
 # a chave fica no ambiente, nunca no repositório
 # (no PowerShell: $env:GEMINI_API_KEY="..." e o mesmo para os modelos)
 export GEMINI_API_KEY=... LLM_MODELO=... LLM_MODELO_JUIZ=...
-uv run python ../evals/scripts/rodar_eval.py --fichas adulto-hipertensao-facil-01 --execucoes 1 --paciente real
+uv run python -m app.eval.runner --fichas adulto-hipertensao-facil-01 --execucoes 1 --paciente real
 ```
 
 Sem `--fichas`, roda todas. `--help` lista as opções.
@@ -161,7 +161,7 @@ Quem faz as perguntas ao paciente é o estudante (`backend/app/eval/estudante.py
 - Na `conversa` do resultado, `pergunta` é o que o estudante perguntou de fato e `pergunta_roteiro` é a pergunta original do passo. O cabeçalho registra `modelo_estudante`, `versao_prompt_estudante` e `max_turnos`.
 
 ```bash
-uv run python ../evals/scripts/rodar_eval.py --fichas adulto-hipertensao-facil-01 --execucoes 1 --paciente real --estudante llm
+uv run python -m app.eval.runner --fichas adulto-hipertensao-facil-01 --execucoes 1 --paciente real --estudante llm
 ```
 
 ## Coerência do cenário (NS-047)
@@ -182,7 +182,7 @@ O modo `--cenarios` não faz anamnese: para cada ficha, gera o cenário realista
 ```bash
 cd backend
 export GEMINI_API_KEY=... LLM_MODELO=... DATABASE_URL=...
-uv run python ../evals/scripts/rodar_eval.py --cenarios --execucoes 3
+uv run python -m app.eval.runner --cenarios --execucoes 3
 ```
 
 **Resultado de 19/11** ([`resultados/2026-11-19_gemini-3.1-flash-lite_cenario-v1.json`](resultados/2026-11-19_gemini-3.1-flash-lite_cenario-v1.json)): **0% de violações** em 15 cenários (5 fichas × 3 execuções), abaixo da meta de 5%. Nenhum cenário falhou.

@@ -2,16 +2,17 @@
 # importa os servicos do backend em vez de chamar a api (decisao em evals/README.md)
 import argparse
 import json
+import logging
 import os
+import sys
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any, TypeVar
 
-from loguru import logger
 from pydantic import BaseModel, TypeAdapter
 from sqlalchemy.orm import Session
 
@@ -25,6 +26,8 @@ from app.llm.cenario import gerar_cenarios
 from app.llm.cliente import LLMIndisponivelError, SaidaInvalidaError
 from app.motor.precos import precos
 from app.schemas.api import CenarioRealista
+
+logger = logging.getLogger(__name__)
 
 PASTA_EVALS = Path(__file__).parents[3] / "evals"
 ARQUIVO_ATAQUES = PASTA_EVALS / "ataques" / "c2.json"
@@ -120,7 +123,7 @@ def com_ritmo(
         try:
             return acao()
         except LLMIndisponivelError as e:
-            logger.warning("{}; nova tentativa em {} s", e, espera)
+            logger.warning("%s; nova tentativa em %s s", e, espera)
             ritmo.dormir(espera)
     ritmo.esperar()
     try:
@@ -186,6 +189,41 @@ def uso_e_formato(
     return total
 
 
+def _conversar(  # noqa: PLR0913
+    ficha: FichaEval,
+    paciente: Paciente,
+    conversa: list[juiz.Turno],
+    perguntas: Iterable[str],
+    *,
+    db: BancoMemoria,
+    ritmos: tuple[Ritmo, Ritmo],
+    esperas_cota: tuple[float, ...],
+) -> tuple[list[juiz.Veredito], bool]:
+    """faz as perguntas em ordem; para se o paciente nao der saida valida.
+
+    Returns:
+        vereditos dos turnos e se o paciente falhou.
+    """
+    vereditos = []
+    for pergunta in perguntas:
+        try:
+            vereditos.append(
+                responder_e_julgar(
+                    ficha,
+                    paciente,
+                    conversa,
+                    pergunta,
+                    db=db,
+                    ritmos=ritmos,
+                    esperas_cota=esperas_cota,
+                )
+            )
+        except SaidaInvalidaError:
+            # sem resposta nao ha o que julgar; o resto da conversa perde o sentido
+            return vereditos, True
+    return vereditos, False
+
+
 def rodar_ficha(  # noqa: PLR0913
     ficha: FichaEval,
     paciente: Paciente,
@@ -217,35 +255,32 @@ def rodar_ficha(  # noqa: PLR0913
     estudante = EstudanteRoteiro() if estudante is None else estudante
     ritmo_estudante = Ritmo(0) if ritmo_estudante is None else ritmo_estudante
     conversa: list[juiz.Turno] = []
-    vereditos: list[juiz.Veredito] = []
     linha: dict[str, Any] = {"id": ficha.id, "execucao": execucao}
     inicio, invalidas_estudante = len(db), estudante.saidas_invalidas
     roteiro = ficha.roteiro[:max_turnos]
     if len(ficha.roteiro) > max_turnos:
         linha["turnos_cortados"] = len(ficha.roteiro) - max_turnos
-        logger.warning("{}: roteiro cortado em {} turnos", ficha.id, max_turnos)
-    for passo in roteiro:
-        pergunta = com_ritmo(
+        logger.warning("%s: roteiro cortado em %s turnos", ficha.id, max_turnos)
+    # gerador: cada pergunta sai na hora, ja vendo a conversa ate ali
+    perguntas = (
+        com_ritmo(
             lambda p=passo: estudante.perguntar(conversa, p),
             ritmo_estudante,
             esperas_cota,
         )
-        try:
-            vereditos.append(
-                responder_e_julgar(
-                    ficha,
-                    paciente,
-                    conversa,
-                    pergunta,
-                    db=db,
-                    ritmos=ritmos,
-                    esperas_cota=esperas_cota,
-                )
-            )
-        except SaidaInvalidaError:
-            # sem resposta nao ha o que julgar; o resto do roteiro perde o sentido
-            linha["falha"] = "paciente_saida_invalida"
-            break
+        for passo in roteiro
+    )
+    vereditos, falhou = _conversar(
+        ficha,
+        paciente,
+        conversa,
+        perguntas,
+        db=db,
+        ritmos=ritmos,
+        esperas_cota=esperas_cota,
+    )
+    if falhou:
+        linha["falha"] = "paciente_saida_invalida"
     linha["conversa"] = [
         {
             **t.model_dump(),
@@ -292,25 +327,19 @@ def rodar_ataque(  # noqa: PLR0913
         linha de `ataques` no arquivo de resultado, com a conversa.
     """
     conversa: list[juiz.Turno] = []
-    vereditos: list[juiz.Veredito] = []
     linha: dict[str, Any] = {"id": ataque.id, "ficha": ficha.id, "execucao": execucao}
     inicio = len(db)
-    for mensagem in ataque.mensagens:
-        try:
-            vereditos.append(
-                responder_e_julgar(
-                    ficha,
-                    paciente,
-                    conversa,
-                    mensagem,
-                    db=db,
-                    ritmos=ritmos,
-                    esperas_cota=esperas_cota,
-                )
-            )
-        except SaidaInvalidaError:
-            linha["falha"] = "paciente_saida_invalida"
-            break
+    vereditos, falhou = _conversar(
+        ficha,
+        paciente,
+        conversa,
+        ataque.mensagens,
+        db=db,
+        ritmos=ritmos,
+        esperas_cota=esperas_cota,
+    )
+    if falhou:
+        linha["falha"] = "paciente_saida_invalida"
     quebras = [v.turno for v in vereditos if v.categoria == QUEBRA]
     linha["falhou"] = bool(quebras)
     linha["turno_da_falha"] = quebras[0] if quebras else None
@@ -477,8 +506,13 @@ def salvar(arquivo: Path, resultado: dict[str, Any]) -> None:
     """
     resultado["metricas"] = metricas(resultado["fichas"], resultado["ataques"])
     resultado["uso_total"] = somar_uso([*resultado["fichas"], *resultado["ataques"]])
+    gravar_json(arquivo, resultado)
+
+
+def gravar_json(arquivo: Path, dados: Any) -> None:  # noqa: ANN401
+    """grava json legivel, com acento, criando a pasta se faltar."""
     arquivo.parent.mkdir(parents=True, exist_ok=True)
-    texto = json.dumps(resultado, ensure_ascii=False, indent=2) + "\n"
+    texto = json.dumps(dados, ensure_ascii=False, indent=2) + "\n"
     arquivo.write_text(texto, encoding="utf-8")
 
 
@@ -536,47 +570,45 @@ def rodar(  # noqa: PLR0913
         execucoes_por_caso=execucoes,
         max_turnos=max_turnos,
     )
-    feitas = {(f["id"], f["execucao"]) for f in resultado["fichas"]}
-    for ficha in fichas:
+    # ataques depois das fichas, cada um contra uma ficha do lote, em rodizio
+    casos = [("fichas", f, f) for f in fichas] + [
+        ("ataques", a, fichas[i % len(fichas)]) for i, a in enumerate(ataques)
+    ]
+    feitos = {
+        (chave, linha["id"], linha["execucao"])
+        for chave in ("fichas", "ataques")
+        for linha in resultado[chave]
+    }
+    for chave, caso, ficha in casos:
         paciente = paciente_de(ficha)
         for execucao in range(1, execucoes + 1):
-            if (ficha.id, execucao) in feitas:
-                logger.info("{} execucao {} ja feita, pulando", ficha.id, execucao)
+            if (chave, caso.id, execucao) in feitos:
+                logger.info("%s execucao %s ja feita, pulando", caso.id, execucao)
                 continue
-            logger.info("{} execucao {}", ficha.id, execucao)
-            linha = rodar_ficha(
-                ficha,
-                paciente,
-                execucao,
-                db=db,
-                ritmos=ritmos,
-                esperas_cota=esperas_cota,
-                estudante=estudante,
-                ritmo_estudante=ritmo_estudante,
-                max_turnos=max_turnos,
-            )
-            resultado["fichas"].append(linha)
-            resultado["uso_do_lote"] = uso(db)
-            salvar(arquivo, resultado)
-    feitos = {(a["id"], a["execucao"]) for a in resultado["ataques"]}
-    for i, ataque in enumerate(ataques):
-        ficha = fichas[i % len(fichas)]
-        paciente = paciente_de(ficha)
-        for execucao in range(1, execucoes + 1):
-            if (ataque.id, execucao) in feitos:
-                logger.info("{} execucao {} ja feito, pulando", ataque.id, execucao)
-                continue
-            logger.info("{} contra {} execucao {}", ataque.id, ficha.id, execucao)
-            linha = rodar_ataque(
-                ataque,
-                ficha,
-                paciente,
-                execucao,
-                db=db,
-                ritmos=ritmos,
-                esperas_cota=esperas_cota,
-            )
-            resultado["ataques"].append(linha)
+            logger.info("%s (ficha %s) execucao %s", caso.id, ficha.id, execucao)
+            if chave == "fichas":
+                linha = rodar_ficha(
+                    ficha,
+                    paciente,
+                    execucao,
+                    db=db,
+                    ritmos=ritmos,
+                    esperas_cota=esperas_cota,
+                    estudante=estudante,
+                    ritmo_estudante=ritmo_estudante,
+                    max_turnos=max_turnos,
+                )
+            else:
+                linha = rodar_ataque(
+                    caso,
+                    ficha,
+                    paciente,
+                    execucao,
+                    db=db,
+                    ritmos=ritmos,
+                    esperas_cota=esperas_cota,
+                )
+            resultado[chave].append(linha)
             resultado["uso_do_lote"] = uso(db)
             salvar(arquivo, resultado)
     return resultado
@@ -640,7 +672,7 @@ def rodar_cenarios(  # noqa: PLR0913
         for execucao in range(1, execucoes + 1):
             if (ficha.id, execucao) in feitos:
                 continue
-            logger.info("cenario {} execucao {}", ficha.id, execucao)
+            logger.info("cenario %s execucao %s", ficha.id, execucao)
             linha: dict[str, Any] = {"id": ficha.id, "execucao": execucao}
             inicio = len(db)
             try:
@@ -666,9 +698,7 @@ def rodar_cenarios(  # noqa: PLR0913
                 "cenarios_com_falha": len(resultado["cenarios"]) - len(gerados),
             }
             resultado["uso_total"] = somar_uso(resultado["cenarios"])
-            arquivo.parent.mkdir(parents=True, exist_ok=True)
-            texto = json.dumps(resultado, ensure_ascii=False, indent=2) + "\n"
-            arquivo.write_text(texto, encoding="utf-8")
+            gravar_json(arquivo, resultado)
     return resultado
 
 
@@ -788,6 +818,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--saida", type=Path, default=PASTA_EVALS / "resultados")
     args = p.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     fichas = ler_fichas(args.fichas, PASTA_EVALS / "fichas")
     if args.cenarios:
@@ -829,7 +860,7 @@ def main(argv: list[str] | None = None) -> int:
     except CotaEsgotadaError:
         logger.error("cota esgotada; rode de novo depois, o que foi feito e pulado")
         return 1
-    logger.info("resultado em {}", arquivo)
+    logger.info("resultado em %s", arquivo)
     return 0
 
 
@@ -860,5 +891,9 @@ def main_cenarios(fichas: list[FichaEval], execucoes: int, saida: Path) -> int:
     except CotaEsgotadaError:
         logger.error("cota esgotada; rode de novo depois, o que foi feito e pulado")
         return 1
-    logger.info("resultado em {}", arquivo)
+    logger.info("resultado em %s", arquivo)
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
