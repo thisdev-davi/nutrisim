@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, TriangleAlert, X } from "lucide-react";
 import { api, type Erro } from "@/lib/api";
 import { estiloBotao } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { Etapas } from "@/components/ui/Etapas";
-import { chaveSessao, type Etapa, type Sessao } from "../_anamnese/AnamneseChat";
+import { chaveSessao, useAvancar } from "../_anamnese/AnamneseChat";
 import { BuscaAlimento } from "./BuscaAlimento";
 
 interface Violacao {
@@ -32,7 +32,8 @@ type Refeicao = { nome: string; itens: { alimento_id: number; nome: string; gram
 // ponytail: refeicoes fixas, sem renomear nem criar; adicionar quando o caso pedir
 const PADRAO = ["Café da manhã", "Lanche da manhã", "Almoço", "Lanche da tarde", "Jantar", "Ceia"];
 
-const NUTRIENTES: [string, string, string][] = [
+// rotulo e unidade de cada nutriente; a tela de cenarios usa os mesmos rotulos
+export const NUTRIENTES: [string, string, string][] = [
   ["proteina", "Proteína", "g"],
   ["carboidratos", "Carboidratos", "g"],
   ["lipidios", "Lipídios", "g"],
@@ -60,20 +61,6 @@ function Aviso({ v }: { v: Violacao }) {
   );
 }
 
-// encerrar e encaminhar so trocam a etapa no cache; a pagina troca de tela sozinha
-function useAvancar(sessaoId: string, acao: "encerrar" | "encaminhar") {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (corpo?: { motivo: string }) => api<{ etapa: Etapa }>(`/sessoes/${sessaoId}/plano/${acao}`, { method: "POST", body: corpo && JSON.stringify(corpo) }),
-    onSuccess: ({ etapa }) => {
-      queryClient.setQueryData<Sessao>(chaveSessao(sessaoId), (s) => s && { ...s, etapa });
-      queryClient.invalidateQueries({ queryKey: ["sessoes"] });
-    },
-    // outra aba ja mudou a etapa: recarrega a sessao e vai para a tela certa
-    onError: (e: Erro) => e.codigo === "etapa_invalida" && queryClient.invalidateQueries({ queryKey: chaveSessao(sessaoId) }),
-  });
-}
-
 export function PlanoAlimentar({ sessaoId }: { sessaoId: string }) {
   const { data, error, refetch } = useQuery({
     queryKey: chavePlano(sessaoId),
@@ -92,7 +79,7 @@ export function PlanoAlimentar({ sessaoId }: { sessaoId: string }) {
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 md:px-8 md:py-8">
         {error ? (
           <div className="max-w-[720px] mx-auto">
-            <Alert type="danger" action={<button type="button" onClick={() => refetch()} className="text-[13px] font-medium underline cursor-pointer">Tentar de novo</button>}>
+            <Alert type="danger" onTentar={() => refetch()}>
               {(error as unknown as Erro).mensagem ?? "Não foi possível carregar o plano."}
             </Alert>
           </div>
@@ -117,7 +104,7 @@ function Editor({ sessaoId, calculado }: { sessaoId: string; calculado: Plano | 
   const [sujo, setSujo] = useState(false); // ha mudanca que o backend ainda nao calculou
   const [falhou, setFalhou] = useState(false);
   const pedido = useRef(0);
-  const encerrar = useAvancar(sessaoId, "encerrar");
+  const encerrar = useAvancar(sessaoId, "plano/encerrar");
 
   const invalida = refeicoes.some((r) => r.itens.some((i) => !valida(i.gramas)));
 
@@ -227,7 +214,7 @@ function Editor({ sessaoId, calculado }: { sessaoId: string; calculado: Plano | 
               {calculado.violacoes.length > doDia.length && <p className="sr-only">{calculado.violacoes.length - doDia.length} alertas junto das refeições</p>}
             </>
           )}
-          {falhou && <Alert type="danger" action={<button type="button" onClick={() => mudar((r) => [...r])} className="text-[13px] font-medium underline cursor-pointer">Tentar de novo</button>}>Não foi possível salvar o plano.</Alert>}
+          {falhou && <Alert type="danger" onTentar={() => mudar((r) => [...r])}>Não foi possível salvar o plano.</Alert>}
         </div>
         {calculado && (
           <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-[13px] leading-5">
@@ -265,7 +252,7 @@ function Editor({ sessaoId, calculado }: { sessaoId: string; calculado: Plano | 
 function Encaminhar({ sessaoId }: { sessaoId: string }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const [motivo, setMotivo] = useState("");
-  const { mutate, isPending, error } = useAvancar(sessaoId, "encaminhar");
+  const { mutate, isPending, error } = useAvancar(sessaoId, "plano/encaminhar");
 
   return (
     <>

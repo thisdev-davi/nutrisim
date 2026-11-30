@@ -1,10 +1,9 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { setCookie, deleteCookie, getCookie } from "cookies-next";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, COOKIE_TOKEN } from "@/lib/api";
+import { api, gravarToken, lerToken } from "@/lib/api";
 
 interface Usuario {
   id: string;
@@ -14,7 +13,6 @@ interface Usuario {
 
 interface AuthContextType {
   usuario: Usuario | null;
-  carregando: boolean;
   // so guardam a sessao: quem chama mostra o sucesso e navega
   login: (dados: { email: string; senha: string }) => Promise<void>;
   cadastro: (dados: { nome: string; email: string; senha: string }) => Promise<void>;
@@ -25,45 +23,23 @@ const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
-  const [carregando, setCarregando] = useState(true);
   const router = useRouter();
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    async function carregarUsuario() {
-      const token = getCookie(COOKIE_TOKEN);
-      
-      if (token) {
-        try {
-          setUsuario(await api<Usuario>("/auth/eu"));
-        } catch {
-          // o 401 o api.ts ja trata, guardando o ?redirect=; falha de rede nao desloga
-          setUsuario(null);
-        }
-      }
-      setCarregando(false);
-    }
-
-    carregarUsuario();
+    // o 401 o api.ts ja trata, guardando o ?redirect=; falha de rede nao desloga
+    if (lerToken()) api<Usuario>("/auth/eu").then(setUsuario, () => setUsuario(null));
   }, []);
 
-  async function login(credenciais: { email: string; senha: string }) {
-    const data = await api<{ token: string; usuario: Usuario }>("/auth/login", { method: "POST", body: JSON.stringify(credenciais) });
-    
-    // o cookie dura o mesmo que o token do backend (8 h)
-    setCookie(COOKIE_TOKEN, data.token, { maxAge: 60 * 60 * 8, path: "/" });
-    setUsuario(data.usuario);
-  }
-
-  async function cadastro(dados: { nome: string; email: string; senha: string }) {
-    const data = await api<{ token: string; usuario: Usuario }>("/auth/cadastro", { method: "POST", body: JSON.stringify(dados) });
-    
-    setCookie(COOKIE_TOKEN, data.token, { maxAge: 60 * 60 * 8, path: "/" });
+  // login e cadastro so mudam a rota; os dois devolvem token e usuario
+  async function entrar(caminho: string, dados: object) {
+    const data = await api<{ token: string; usuario: Usuario }>(caminho, { method: "POST", body: JSON.stringify(dados) });
+    gravarToken(data.token);
     setUsuario(data.usuario);
   }
 
   function logout() {
-    deleteCookie(COOKIE_TOKEN, { path: "/" });
+    gravarToken("", 0);
     // o router.push nao recarrega: sem isso a proxima conta ve as sessoes desta
     queryClient.clear();
     setUsuario(null);
@@ -71,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ usuario, carregando, login, cadastro, logout }}>
+    <AuthContext.Provider value={{ usuario, login: (d) => entrar("/auth/login", d), cadastro: (d) => entrar("/auth/cadastro", d), logout }}>
       {children}
     </AuthContext.Provider>
   );

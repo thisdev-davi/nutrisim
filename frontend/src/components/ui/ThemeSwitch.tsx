@@ -1,33 +1,15 @@
 "use client"
 
 import { useTheme } from "next-themes"
-import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
-/**
- * Botão para trocar o tema do site
- */
+// o icone troca pela classe do next-themes, como na Logo: nada espera montar
 const ThemeSwitch = ({ className = "" }: { className?: string }) => {
-  const [mounted, setMounted] = useState(false);
-  const {resolvedTheme, setTheme} = useTheme();
-
-useEffect(() => {
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  setMounted(true);
-}, []);
-
-  // guarda o espaco do botao ate saber o tema, sem pular o layout
-  if(!mounted) {
-    return <span className={className} />;
-  }
-
-  const escuro = resolvedTheme === "dark";
-  const rotulo = escuro ? "Usar tema claro" : "Usar tema escuro";
-  const Icone = escuro ? Moon : Sun;
-
+  const { resolvedTheme, setTheme } = useTheme();
   return (
-    <button type="button" aria-label={rotulo} title={rotulo} className={className} onClick={() => setTheme(escuro ? "light" : "dark")}>
-      <Icone size={16} strokeWidth={1.5} aria-hidden />
+    <button type="button" aria-label="Trocar tema" title="Trocar tema" className={className} onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
+      <Moon size={16} strokeWidth={1.5} aria-hidden className="[.light_&]:hidden" />
+      <Sun size={16} strokeWidth={1.5} aria-hidden className="hidden [.light_&]:block" />
     </button>
   );
 };

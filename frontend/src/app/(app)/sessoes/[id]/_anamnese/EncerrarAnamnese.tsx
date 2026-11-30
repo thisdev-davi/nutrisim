@@ -1,25 +1,14 @@
 "use client";
 
 import { useRef } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
-import { api, type Erro } from "@/lib/api";
 import { estiloBotao } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
-import { chaveSessao, type Etapa, type Sessao } from "./AnamneseChat";
+import { useAvancar } from "./AnamneseChat";
 
 export function EncerrarAnamnese({ sessaoId, disabled }: { sessaoId: string; disabled: boolean }) {
   const dialogo = useRef<HTMLDialogElement>(null);
-  const queryClient = useQueryClient();
-  const { mutate: encerrar, isPending, error } = useMutation({
-    mutationFn: () => api<{ etapa: Etapa }>(`/sessoes/${sessaoId}/anamnese/encerrar`, { method: "POST" }),
-    onSuccess: ({ etapa }) => {
-      // a pagina troca de tela pela etapa nova; o inicio refaz a lista
-      queryClient.setQueryData<Sessao>(chaveSessao(sessaoId), (s) => s && { ...s, etapa });
-      queryClient.invalidateQueries({ queryKey: ["sessoes"] });
-      dialogo.current?.close();
-    },
-  });
+  const { mutate: encerrar, isPending, error } = useAvancar(sessaoId, "anamnese/encerrar");
 
   return (
     <>
@@ -40,12 +29,12 @@ export function EncerrarAnamnese({ sessaoId, disabled }: { sessaoId: string; dis
           <p id="encerrar-texto" className="m-0 text-fg-muted">
             Você não vai poder fazer novas perguntas ao paciente até o retorno. A conversa e as anotações continuam no painel ao lado.
           </p>
-          {error && <Alert type="danger">{(error as unknown as Erro).mensagem}</Alert>}
+          {error && error.codigo !== "etapa_invalida" && <Alert type="danger">{error.mensagem}</Alert>}
           <div className="flex flex-wrap justify-end gap-2 pt-3">
             <button type="button" className={estiloBotao("secondary", true)} onClick={() => dialogo.current?.close()}>
               Continuar conversando
             </button>
-            <button type="button" className={estiloBotao("primary", true)} disabled={isPending} onClick={() => encerrar()}>
+            <button type="button" className={estiloBotao("primary", true)} disabled={isPending} onClick={() => encerrar(undefined, { onSuccess: () => dialogo.current?.close() })}>
               Encerrar e montar o plano
             </button>
           </div>

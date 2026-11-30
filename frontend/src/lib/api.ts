@@ -1,4 +1,3 @@
-import { deleteCookie, getCookie } from "cookies-next";
 import { env } from "@/lib/env";
 
 export interface Erro {
@@ -9,17 +8,24 @@ export interface Erro {
 // gravado pelo AuthProvider no login; o proxy.ts le o mesmo cookie
 export const COOKIE_TOKEN = "nutrisim_token";
 
+export const lerToken = () => document.cookie.split("; ").find((c) => c.startsWith(`${COOKIE_TOKEN}=`))?.split("=")[1];
+
+// o cookie dura o mesmo que o token do backend (8 h); duracao 0 apaga
+export function gravarToken(token: string, segundos = 60 * 60 * 8) {
+  document.cookie = `${COOKIE_TOKEN}=${token}; path=/; max-age=${segundos}; samesite=lax`;
+}
+
 // toda chamada ao backend passa aqui: manda o bearer e devolve o erro do contrato
 export async function requisitar(caminho: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
-  const t = getCookie(COOKIE_TOKEN);
+  const t = lerToken();
   if (t) headers.set("Authorization", `Bearer ${t}`);
   if (init.body) headers.set("Content-Type", "application/json");
   const resp = await fetch(`${env.api.url}/api${caminho}`, { ...init, headers });
   if (resp.ok) return resp;
   if (resp.status === 401) {
     // token vencido: limpa e manda pro login, voltando para onde estava
-    deleteCookie(COOKIE_TOKEN, { path: "/" });
+    gravarToken("", 0);
     if (!location.pathname.startsWith("/login")) location.href = `/login?redirect=${encodeURIComponent(location.pathname)}`;
   }
   const corpo = await resp.json().catch(() => null);

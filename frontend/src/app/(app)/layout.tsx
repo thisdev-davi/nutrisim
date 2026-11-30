@@ -11,9 +11,9 @@ import ThemeSwitch from "@/components/ui/ThemeSwitch";
 import { LogoutButton } from "@/components/ui/LogoutButton";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useSessao } from "./sessoes/[id]/_anamnese/AnamneseChat";
+import { ICONE } from "./sessoes/[id]/_anamnese/Anotacoes";
 
 const CHAVE_RECOLHIDA = "nutrisim:lateral-recolhida";
-const ICONE = "grid place-items-center size-11 md:size-8 rounded-md text-fg-muted transition-colors hover:bg-surface-raised hover:text-fg cursor-pointer";
 
 // na sessao a trilha mostra o paciente, lido do mesmo cache da tela
 function TrilhaSessao({ id }: { id: string }) {
@@ -86,7 +86,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   <span className="sr-only">Conta de {usuario.nome}</span>
                   <Avatar nome={usuario.nome} pequeno />
                 </span>
-                <LogoutButton variant="ghost" exibirIcone={true} />
+                <LogoutButton />
               </div>
             ) : (
               <span aria-hidden className="grid place-items-center size-7 rounded-full border border-line bg-surface text-fg-muted">

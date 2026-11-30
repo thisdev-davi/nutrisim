@@ -28,4 +28,3 @@ export const loginSchema = z.object({
 });
 
 export type CadastroFormData = z.infer<typeof cadastroSchema>;
-export type LoginFormData = z.infer<typeof loginSchema>;

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type Erro } from "@/lib/api";
 import { Alert } from "@/components/ui/Alert";
 import { Etapas } from "@/components/ui/Etapas";
+import { NUTRIENTES } from "../_plano/PlanoAlimentar";
 
 interface Adequacao {
   percentual: number;
@@ -24,19 +25,7 @@ export interface Cenarios {
   aviso: string;
 }
 
-const NUTRIENTE: Record<string, string> = {
-  kcal: "Energia",
-  proteina: "Proteína",
-  carboidratos: "Carboidratos",
-  lipidios: "Lipídios",
-  fibra_alimentar: "Fibras",
-  sodio: "Sódio",
-  calcio: "Cálcio",
-  ferro: "Ferro",
-  potassio: "Potássio",
-  vitamina_c: "Vitamina C",
-  gordura_saturada: "Gordura saturada",
-};
+const NUTRIENTE = Object.fromEntries(NUTRIENTES.map(([chave, nome]) => [chave, nome]));
 
 const kg = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 const pct = (n: number) => `${Math.round(n)}%`;
@@ -125,7 +114,7 @@ export function CenariosTela({ sessaoId }: { sessaoId: string }) {
         <div className="w-full max-w-[720px] mx-auto flex flex-col gap-6">
           <h1 className="m-0 text-[18px] leading-[26px] font-semibold">Cenários do plano</h1>
           {error && !isFetching ? (
-            <Alert type="danger" action={<button type="button" onClick={() => refetch()} className="text-[13px] font-medium underline cursor-pointer">Tentar de novo</button>}>
+            <Alert type="danger" onTentar={() => refetch()}>
               {(error as unknown as Erro).mensagem ?? "Não foi possível gerar os cenários."}
             </Alert>
           ) : !data || !ideal || !realista ? (

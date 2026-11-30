@@ -4,10 +4,9 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
-import type { ZodType } from "zod";
+import { flattenError, type ZodType } from "zod";
 import { useAuth } from "@/components/providers/AuthProvider";
 import type { Erro } from "@/lib/api";
-import { formatZodErrors } from "@/lib/validation";
 import { cadastroSchema, loginSchema, type CadastroFormData } from "@/schemas/auth";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -80,7 +79,8 @@ export function FormularioAuth({ modo, email = "", redirect }: { modo: Modo; ema
     setErro(null);
     const r = schema.safeParse(dados);
     if (!r.success) {
-      const novos = formatZodErrors(r.error);
+      const novos: Partial<Record<Campo, string>> = {};
+      for (const [c, m] of Object.entries(flattenError(r.error).fieldErrors)) novos[c as Campo] = m?.[0];
       setErros(novos);
       form.current?.querySelector<HTMLInputElement>(`#${(["nome", "email", "senha"] as const).find((c) => novos[c])}`)?.focus();
       return;

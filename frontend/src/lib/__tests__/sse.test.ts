@@ -13,9 +13,8 @@ function responder(pedacos: string[], init: ResponseInit = {}) {
 }
 
 // token do cookie do login; location para o redirect do 401
-jest.mock("cookies-next", () => ({ getCookie: () => "t", deleteCookie: jest.fn() }));
-
 beforeAll(() => {
+  Object.defineProperty(globalThis, "document", { value: { cookie: "nutrisim_token=t" } });
   Object.defineProperty(globalThis, "location", { value: { pathname: "/sessoes/s1", href: "" } });
 });
 
