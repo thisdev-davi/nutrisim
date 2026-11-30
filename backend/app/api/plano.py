@@ -6,14 +6,12 @@ from sqlalchemy.orm import Session
 from app.api.anamnese import Banco, SessaoAtual
 from app.api.erros import ApiError
 from app.db import modelos
-from app.llm.cenario import carregar_taco
-from app.motor.adequacao import calcular_adequacao
+from app.llm.cenario import adequacao_api, carregar_taco
 from app.motor.composicao import Item, calcular_composicao, calcular_refeicao
 from app.motor.energia import get
 from app.motor.precos import precos
 from app.motor.restricoes import verificar_restricoes
 from app.schemas.api import (
-    AdequacaoNutriente,
     Etapa,
     EtapaAtual,
     ItemCalculado,
@@ -78,18 +76,7 @@ def calcular(db: Session, ficha: Ficha, novo: NovoPlano) -> Plano:
         for r in novo.refeicoes
     ]
     p = ficha.paciente
-    # ponytail: mesma conversao de _cenario em llm/cenario.py; extrair quando
-    # cenario.py puder mudar
-    adequacao = {
-        n: AdequacaoNutriente(
-            consumo=a.consumo,
-            referencia=a.referencia.valor,
-            percentual=a.percentual,
-            classificacao=a.classificacao,
-            sem_dado=a.sem_dado,
-        )
-        for n, a in calcular_adequacao(composicao.total, p.genero, p.idade).items()
-    }
+    adequacao = adequacao_api(composicao.total, p.genero, p.idade)
     tabela = precos()
     todos = [(i.alimento_id, i.gramas) for r in novo.refeicoes for i in r.itens]
     sem_preco = list(dict.fromkeys(taco[a][0] for a, _ in todos if a not in tabela))

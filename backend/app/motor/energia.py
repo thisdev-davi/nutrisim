@@ -16,9 +16,14 @@ FATORES_ATIVIDADE: dict[Atividade, float] = {
 FAIXAS = {"idade": (18, 100), "peso_kg": (30, 300), "altura_cm": (120, 230)}
 
 
-def _validar(**valores: float) -> None:
+def validar(faixas: dict[str, tuple[float, float]], **valores: float) -> None:
+    """confere cada valor na sua faixa, com os limites aceitos.
+
+    Raises:
+        ValueError: algum valor fora da faixa.
+    """
     for nome, valor in valores.items():
-        minimo, maximo = FAIXAS[nome]
+        minimo, maximo = faixas[nome]
         if not minimo <= valor <= maximo:
             raise ValueError(f"{nome}={valor} fora da faixa {minimo} a {maximo}")
 
@@ -37,7 +42,7 @@ def tmb(sexo: Sexo, idade: int, peso_kg: float, altura_cm: float) -> float:
     Returns:
         tmb em kcal/dia.
     """
-    _validar(idade=idade, peso_kg=peso_kg, altura_cm=altura_cm)
+    validar(FAIXAS, idade=idade, peso_kg=peso_kg, altura_cm=altura_cm)
     base = 10 * peso_kg + 6.25 * altura_cm - 5 * idade
     return base + (5 if sexo == "masculino" else -161)
 

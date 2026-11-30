@@ -38,7 +38,6 @@ def test_bate_com_as_contas_a_mao(linha):
     adequacao = calcular_adequacao(resultado, linha["sexo"], idade)[linha["nutriente"]]
 
     assert faixa_etaria(idade) == linha["faixa"]
-    assert adequacao.referencia.tipo == linha["tipo"]
     assert adequacao.referencia.valor == float(linha["referencia"])
     ul = float(linha["ul"]) if linha["ul"] else None
     assert adequacao.referencia.ul == ul

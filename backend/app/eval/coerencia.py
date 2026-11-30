@@ -70,14 +70,7 @@ def substituto_com_aversao(ficha: Ficha, cenario: CenarioRealista) -> list[str]:
     Returns:
         uma mensagem por troca incoerente.
     """
-    termos = {
-        a: [
-            p.removesuffix("s")
-            for p in normalizar_busca(a).split()
-            if len(p) >= restricoes.LETRAS_MINIMAS
-        ]
-        for a in ficha.paciente.aversoes
-    }
+    termos = {a: restricoes.palavras(a) for a in ficha.paciente.aversoes}
     return [
         f"{s.refeicao}: {s.substituto} no lugar de {s.original}, mas tem aversao "
         f"a {aversao}"

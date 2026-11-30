@@ -1,5 +1,5 @@
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 NUTRIENTES = (
@@ -98,26 +98,6 @@ def _avisar(sem_dado: dict[str, list[str]], nutriente: str, nome: str) -> None:
         nomes.append(nome)
 
 
-def _somar(resultados: Iterable[Resultado]) -> Resultado:
-    """junta resultados já calculados: soma os valores e une os avisos.
-
-    Args:
-        resultados: resultados a juntar.
-
-    Returns:
-        soma dos valores e avisos sem nome repetido.
-    """
-    valores = dict.fromkeys(NUTRIENTES, 0.0)
-    sem_dado: dict[str, list[str]] = {}
-    for resultado in resultados:
-        for nutriente, valor in resultado.valores.items():
-            valores[nutriente] += valor
-        for nutriente, nomes in resultado.sem_dado.items():
-            for nome in nomes:
-                _avisar(sem_dado, nutriente, nome)
-    return Resultado(valores, sem_dado)
-
-
 def calcular_composicao(refeicoes: Mapping[str, list[Item]]) -> Composicao:
     """total e valor por refeição.
 
@@ -130,4 +110,6 @@ def calcular_composicao(refeicoes: Mapping[str, list[Item]]) -> Composicao:
         total do dia e o resultado de cada refeição.
     """
     por_refeicao = {nome: calcular_refeicao(itens) for nome, itens in refeicoes.items()}
-    return Composicao(_somar(por_refeicao.values()), por_refeicao)
+    # o mesmo calculo sobre todos os itens; _avisar ja une os sem_dado
+    total = calcular_refeicao([i for itens in refeicoes.values() for i in itens])
+    return Composicao(total, por_refeicao)

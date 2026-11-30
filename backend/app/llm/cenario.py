@@ -1,19 +1,13 @@
 # etapa 4: cenarios ideal e realista (NS-046)
 # o llm estima so a adesao e as trocas; composicao, adequacao e peso saem do motor
 import json
+import logging
 import os
 import time
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-# sem alias publico no sdk 2.x para os erros da api de interactions
-from google.genai._gaos.lib.compat_errors import (  # noqa: PLC2701
-    APIConnectionError,
-    InternalServerError,
-    RateLimitError,
-)
-from loguru import logger
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,7 +16,8 @@ from app.api.alimentos import buscar_alimentos
 from app.db import modelos
 from app.llm import cliente
 from app.motor.adequacao import calcular_adequacao
-from app.motor.composicao import NUTRIENTES, Item, calcular_refeicao
+from app.motor.composicao import NUTRIENTES, Item, Resultado, calcular_refeicao
+from app.motor.energia import Sexo
 from app.motor.projecao import AVISO, projetar_peso
 from app.schemas.api import (
     AdequacaoNutriente,
@@ -35,6 +30,8 @@ from app.schemas.api import (
     Substituicao,
 )
 from app.schemas.ficha import FichaPaciente
+
+logger = logging.getLogger(__name__)
 
 PROMPT = Path(__file__).with_name("prompts") / "cenario-v1.md"
 BUSCAS = 6  # rodadas de ferramenta por tentativa: segura um llm que so busca
@@ -158,25 +155,15 @@ def _chamar(  # noqa: PLR0913  um flag a mais que o resto
                 "schema": Estimativa.model_json_schema(),
             },
         )
-    # 4xx fica de fora de proposito: e bug nosso, nao sobrecarga; o timeout
-    # (APITimeoutError) e um APIConnectionError
-    except (InternalServerError, RateLimitError, APIConnectionError) as e:
+    except cliente.ERROS_PASSAGEIROS as e:
         raise cliente.LLMIndisponivelError("cenario: provedor indisponivel") from e
-    # ponytail: repete o registro do cliente.gerar; extrair registrar_uso no
-    # cliente.py quando outra tarefa usar ferramentas
-    uso = resposta.usage
-    db.add(
-        modelos.ChamadaLLM(
-            sessao_id=sessao_id,
-            tarefa="cenario",
-            modelo=modelo,
-            tentativa=tentativa,
-            tokens_entrada=getattr(uso, "total_input_tokens", None) or 0,
-            tokens_saida=sum(
-                getattr(uso, campo, None) or 0
-                for campo in ("total_output_tokens", "total_thought_tokens")
-            ),
-        )
+    cliente.registrar_uso(
+        db,
+        resposta,
+        tarefa="cenario",
+        modelo=modelo,
+        tentativa=tentativa,
+        sessao_id=sessao_id,
     )
     return resposta
 
@@ -288,18 +275,36 @@ def estimar(
                     "result": json.dumps(achados, ensure_ascii=False),
                 })
         else:
-            logger.warning("cenario: tentativa {} so buscou, sem resposta", tentativa)
+            logger.warning("cenario: tentativa %s so buscou, sem resposta", tentativa)
         try:  # ValidationError do pydantic tambem e ValueError
             estimativa = Estimativa.model_validate_json(resposta.output_text or "")
             _conferir(estimativa, plano, vistos)
         except ValueError as e:
-            logger.warning("cenario: tentativa {} invalida: {}", tentativa, e)
+            logger.warning("cenario: tentativa %s invalida: %s", tentativa, e)
             erro = e
             continue
         return estimativa
     raise cliente.SaidaInvalidaError(
         f"cenario: saida invalida em {cliente.TENTATIVAS} tentativas"
     ) from erro
+
+
+def adequacao_api(total: Resultado, genero: Sexo, idade: int) -> dict:
+    """adequacao do motor no formato da api.
+
+    Returns:
+        nutriente -> AdequacaoNutriente.
+    """
+    return {
+        n: AdequacaoNutriente(
+            consumo=a.consumo,
+            referencia=a.referencia.valor,
+            percentual=a.percentual,
+            classificacao=a.classificacao,
+            sem_dado=a.sem_dado,
+        )
+        for n, a in calcular_adequacao(total, genero, idade).items()
+    }
 
 
 def _cenario(
@@ -311,16 +316,7 @@ def _cenario(
         campos comuns de Cenario.
     """
     total = calcular_refeicao([Item(taco[i][0], g, taco[i][1]) for i, g in consumo])
-    adequacao = {
-        n: AdequacaoNutriente(
-            consumo=a.consumo,
-            referencia=a.referencia.valor,
-            percentual=a.percentual,
-            classificacao=a.classificacao,
-            sem_dado=a.sem_dado,
-        )
-        for n, a in calcular_adequacao(total, paciente.genero, paciente.idade).items()
-    }
+    adequacao = adequacao_api(total, paciente.genero, paciente.idade)
     pesos = projetar_peso(
         paciente.genero,
         paciente.idade,

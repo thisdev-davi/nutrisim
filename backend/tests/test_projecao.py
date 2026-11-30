@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from app.motor import projecao
 from app.motor.projecao import AVISO, projetar_peso
 
 # contas feitas fora do modulo: get de mifflin x fator, passo semanal, 7534 kcal/kg
@@ -11,8 +12,9 @@ with Path(__file__).with_name("projecao_contas.csv").open(encoding="utf-8") as f
 
 
 @pytest.mark.parametrize("linha", CONTAS, ids=[linha["caso"] for linha in CONTAS])
-def test_bate_com_as_contas(linha):
+def test_bate_com_as_contas(linha, monkeypatch):
     """serie semanal igual a da planilha, com a semana 0 = peso inicial."""
+    monkeypatch.setattr(projecao, "SEMANAS", int(linha["semanas"]))
     pesos = projetar_peso(
         linha["sexo"],
         int(linha["idade"]),
@@ -20,17 +22,18 @@ def test_bate_com_as_contas(linha):
         float(linha["altura_cm"]),
         linha["atividade"],
         float(linha["kcal_dia"]),
-        int(linha["semanas"]),
     )
     esperado = [float(p) for p in linha["pesos"].split(";")]
     assert len(pesos) == int(linha["semanas"]) + 1
     assert pesos == pytest.approx(esperado, abs=1e-3)
 
 
-def test_padrao_sao_8_semanas():
-    """sem `semanas`, projeta 8."""
-    args = ("feminino", 30, 60, 165, "moderado", 2000)
-    assert projetar_peso(*args) == projetar_peso(*args, semanas=8)
+def test_projeta_8_semanas():
+    """a serie tem a semana 0 e mais 8."""
+    assert (
+        len(projetar_peso("feminino", 30, 60, 165, "moderado", 2000))
+        == projecao.SEMANAS + 1
+    )
 
 
 def test_deficit_perde_menos_que_a_regra_fixa():
@@ -49,8 +52,6 @@ def test_deficit_perde_menos_que_a_regra_fixa():
         {"altura_cm": 231},
         {"kcal_dia": -1},
         {"kcal_dia": 10001},
-        {"semanas": 0},
-        {"semanas": 13},
     ],
 )
 def test_entrada_fora_da_faixa_falha(mudanca):
@@ -62,7 +63,6 @@ def test_entrada_fora_da_faixa_falha(mudanca):
         "altura_cm": 165,
         "atividade": "moderado",
         "kcal_dia": 2000,
-        "semanas": 8,
     } | mudanca
     with pytest.raises(ValueError, match="fora da faixa"):
         projetar_peso(**args)
@@ -73,16 +73,15 @@ def test_aviso_cita_a_limitacao():
     assert "estimativa" in AVISO.lower()
 
 
-@pytest.mark.parametrize(
-    ("kcal_dia", "semanas"), [(0, 1), (10000, 1), (2000, 1), (2000, 12)]
-)
-def test_bordas_das_faixas_sao_aceitas(kcal_dia, semanas):
+@pytest.mark.parametrize("kcal_dia", [0, 10000])
+def test_bordas_das_faixas_sao_aceitas(kcal_dia, monkeypatch):
     """os limites de FAIXAS entram."""
-    pesos = projetar_peso("feminino", 30, 60, 165, "moderado", kcal_dia, semanas)
-    assert len(pesos) == semanas + 1
+    monkeypatch.setattr(projecao, "SEMANAS", 1)  # 10000 kcal por 8 semanas sai do peso
+    pesos = projetar_peso("feminino", 30, 60, 165, "moderado", kcal_dia)
+    assert len(pesos) == projecao.SEMANAS + 1
 
 
 def test_peso_projetado_fora_da_faixa_cita_a_semana():
     """o erro no meio da projecao diz em que semana o peso saiu da faixa."""
     with pytest.raises(ValueError, match="semana"):
-        projetar_peso("feminino", 30, 30.5, 165, "moderado", 0, 12)
+        projetar_peso("feminino", 30, 30.5, 165, "moderado", 0)

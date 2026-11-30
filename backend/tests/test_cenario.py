@@ -107,11 +107,11 @@ def kcal(monkeypatch):
     """
     recebidas = []
 
-    def projetar(*args, semanas=8):
+    def projetar(*args):
         _, _, peso_kg, _, _, kcal_dia = args
         recebidas.append(round(kcal_dia, 6))
         # serie diferente por kcal, para ideal e realista nao se confundirem
-        return [peso_kg + kcal_dia / 100 * s for s in range(semanas + 1)]
+        return [peso_kg + kcal_dia / 100 * s for s in range(9)]
 
     def buscar(_db, nome):
         return [{"id": 3, "nome": "Macarrao"}] if "macarr" in nome else []

@@ -111,6 +111,19 @@ def _maior(plano: Plano, nutriente: str) -> str:
     ).nome
 
 
+def palavras(termo: str) -> list[str]:
+    """palavras do termo sem acento e sem o plural, so as de LETRAS_MINIMAS ou mais.
+
+    Returns:
+        palavras para casar com o nome da TACO.
+    """
+    return [
+        p.removesuffix("s")
+        for p in normalizar_busca(termo).split()
+        if len(p) >= LETRAS_MINIMAS
+    ]
+
+
 def _evitados(evitados: list[str], plano: Plano) -> list[Violacao]:
     """itens cujo nome da TACO tem alguma palavra do alimento evitado.
 
@@ -122,20 +135,13 @@ def _evitados(evitados: list[str], plano: Plano) -> list[Violacao]:
     """
     # ponytail: casa palavra no nome da TACO; "refrigerante" ou "suco" nao casam
     # com "bebidas adocadas" e "bebida lactea" casa. lista de ids por perfil se precisar
-    termos = {
-        e: [
-            p.removesuffix("s")
-            for p in normalizar_busca(e).split()
-            if len(p) >= LETRAS_MINIMAS
-        ]
-        for e in evitados
-    }
+    termos = {e: palavras(e) for e in evitados}
     violacoes = []
     for refeicao in plano.refeicoes:
         for item in refeicao.itens:
             nome = normalizar_busca(item.nome)
-            for evitado, palavras in termos.items():
-                if any(p in nome for p in palavras):
+            for evitado, termo in termos.items():
+                if any(p in nome for p in termo):
                     violacoes.append(
                         Violacao(
                             tipo="alimento_evitado",
