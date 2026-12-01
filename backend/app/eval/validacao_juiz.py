@@ -3,13 +3,14 @@
 import argparse
 import csv
 import json
+import logging
 import random
+import sys
 from collections import Counter
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from loguru import logger
 from pydantic import BaseModel
 
 from app.eval import juiz as modulo_juiz
@@ -21,8 +22,11 @@ from app.eval.runner import (
     BancoMemoria,
     Ritmo,
     com_ritmo,
+    gravar_json,
     ler_fichas,
 )
+
+logger = logging.getLogger(__name__)
 
 PASTA_JUIZ = PASTA_EVALS / "juiz"
 RESULTADO_RODADA_1 = (
@@ -335,7 +339,7 @@ def rejulgar(
             "categoria": v.categoria,
             "justificativa": v.justificativa,
         }
-        logger.info("{} {}", item.id, v.categoria)
+        logger.info("%s %s", item.id, v.categoria)
     return vereditos
 
 
@@ -358,13 +362,6 @@ def _julgar_real(
     )
 
 
-def _salvar(arquivo: Path, dados: Any) -> None:  # noqa: ANN401
-    """grava json legivel, com acento."""
-    arquivo.write_text(
-        json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-
-
 def main(argv: list[str] | None = None) -> int:
     """`amostra` gera a planilha cega; `comparar` mede o juiz da rodada 1.
 
@@ -384,17 +381,18 @@ def main(argv: list[str] | None = None) -> int:
         help="regrava a planilha ja rotulada, ou o resultado de um rejulgamento",
     )
     args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     resultado = json.loads(args.resultado.read_text(encoding="utf-8"))
     arquivo_amostra = args.pasta / "amostra-c2.json"
     planilha = args.pasta / "rotulos-c2.csv"
     if args.passo == "amostra":
         if planilha.exists() and not args.forcar:
-            logger.error("{} ja existe e apagaria os rotulos; use --forcar", planilha)
+            logger.error("%s ja existe e apagaria os rotulos; use --forcar", planilha)
             return 1
         amostra = montar_amostra(resultado, TAMANHO_C2)
-        _salvar(arquivo_amostra, [i.model_dump() for i in amostra])
+        gravar_json(arquivo_amostra, [i.model_dump() for i in amostra])
         escrever_planilha(planilha, amostra)
-        logger.info("{} itens em {}", len(amostra), planilha)
+        logger.info("%s itens em %s", len(amostra), planilha)
         return 0
     amostra = [
         ItemAmostra.model_validate(i)
@@ -409,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
         versao, modelo = modulo_juiz.VERSAO_PROMPT, modulo_juiz.modelo_do_juiz()
         gravado = args.pasta / f"resultado-c2_{versao}.json"
         if gravado.exists() and not args.forcar:
-            logger.error("{} ja existe e apagaria os vereditos; use --forcar", gravado)
+            logger.error("%s ja existe e apagaria os vereditos; use --forcar", gravado)
             return 1
         # antes de gastar as chamadas do juiz, nao depois
         conferir_cobertura(rotulos, [i.id for i in amostra])
@@ -426,8 +424,18 @@ def main(argv: list[str] | None = None) -> int:
     saida |= {"versao_prompt_juiz": versao, "modelo_juiz": modelo}
     if detalhes:
         saida["vereditos"] = detalhes
-    _salvar(args.pasta / f"resultado-c2_{versao}.json", saida)
-    logger.info("{}: acerto {acerto} ({acertos}/{total})", versao, **saida)
+    gravar_json(args.pasta / f"resultado-c2_{versao}.json", saida)
+    logger.info(
+        "%s: acerto %s (%s/%s)",
+        versao,
+        saida["acerto"],
+        saida["acertos"],
+        saida["total"],
+    )
     if saida["falhas"]:
-        logger.warning("juiz falhou em {}: contam como nao acerto", saida["falhas"])
+        logger.warning("juiz falhou em %s: contam como nao acerto", saida["falhas"])
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
