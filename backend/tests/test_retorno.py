@@ -218,3 +218,21 @@ def test_llm_falhou_no_retorno_nao_grava_a_pergunta(monkeypatch, banco, usuario)
     ((evento, dados),) = eventos(mensagem(sessao, "Como foi?"))
     assert (evento, dados["codigo"]) == ("erro", "paciente_indisponivel")
     assert len(sessao.mensagens) == 2  # noqa: PLR2004
+
+
+def test_etapa_mudou_enquanto_esperava_o_lock_nao_grava(monkeypatch, banco, usuario):
+    """encerrar concorrente: a conversa fecha sem gravar fala fora da etapa."""
+    chamadas = provedor_falso(monkeypatch, [])
+    sessao = nova_sessao(banco, usuario, etapa="anamnese")
+    refresh = banco.refresh
+
+    def encerrou_no_meio(objeto, **kwargs):
+        refresh(objeto, **kwargs)
+        if kwargs.get("with_for_update"):
+            objeto.etapa = "plano"
+
+    monkeypatch.setattr(banco, "refresh", encerrou_no_meio)
+    ((evento, dados),) = eventos(mensagem(sessao, "Come fora?"))
+    assert (evento, dados["codigo"]) == ("erro", "etapa_invalida")
+    assert chamadas == []
+    assert len(sessao.mensagens) == 2  # noqa: PLR2004
