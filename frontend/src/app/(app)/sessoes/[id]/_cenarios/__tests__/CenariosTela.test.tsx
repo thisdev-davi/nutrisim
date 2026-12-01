@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { api } from "../../../../../../lib/api";
@@ -20,9 +20,9 @@ const CENARIOS: Cenarios = {
   aviso: "Projeção simplificada, não substitui o acompanhamento.",
 };
 
-const renderizar = () =>
+const renderizar = (client = new QueryClient()) =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <CenariosTela sessaoId="s1" />
     </QueryClientProvider>
   );
@@ -58,5 +58,20 @@ describe("CenariosTela", () => {
 
     expect(await screen.findByText(CENARIOS.aviso)).toBeInTheDocument();
     expect(jest.mocked(api)).toHaveBeenCalledTimes(2);
+  });
+
+  it("vai para o retorno trocando a etapa no cache", async () => {
+    jest.mocked(api).mockImplementation(async (caminho) => (caminho.endsWith("/encerrar") ? { etapa: "retorno" } : CENARIOS));
+    const client = new QueryClient();
+    client.setQueryData(["sessao", "s1"], { id: "s1", etapa: "cenarios" });
+    const user = userEvent.setup();
+    renderizar(client);
+    expect(screen.getByRole("button", { name: "Ir para o retorno" })).toBeDisabled(); // so depois de gerar
+
+    await screen.findByText(CENARIOS.aviso);
+    await user.click(screen.getByRole("button", { name: "Ir para o retorno" }));
+
+    expect(jest.mocked(api)).toHaveBeenCalledWith("/sessoes/s1/cenarios/encerrar", expect.objectContaining({ method: "POST" }));
+    await waitFor(() => expect(client.getQueryData(["sessao", "s1"])).toEqual({ id: "s1", etapa: "retorno" }));
   });
 });
