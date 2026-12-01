@@ -45,6 +45,7 @@ O contrato com o frontend é o OpenAPI gerado pelo código (`/docs`). As rotas f
 | `POST /api/sessoes/{id}/cenarios/encerrar` | 4 | encerra os cenários e vai para o retorno (NS-050) |
 | `POST /api/sessoes/{id}/retorno/encerrar` | 5 | encerra o retorno, avalia pela rubrica e conclui a sessão (NS-051) |
 | `GET /api/sessoes/{id}/feedback` | 5 | feedback salvo da sessão concluída (NS-051) |
+| `GET /api/historico` | NS-053 | sessões do estudante com a nota da rubrica e a evolução da nota e das informações descobertas |
 | `GET /api/alimentos?nome={termo}` | NS-013 | busca até 50 alimentos por nome, ignorando maiúsculas e acentos |
 
 - **Streaming (SSE):** vários eventos `trecho` (`{"texto"}`), depois `fim` (`{"mensagem_id"}`) ou `erro` (`{"codigo", "mensagem"}`).

@@ -330,3 +330,36 @@ class Avaliacao(BaseModel):
     descobertas: list[InformacaoOculta]
     nao_descobertas: list[InformacaoOculta]
     versao_prompt: str
+
+
+# historico e evolucao do estudante (NS-053)
+class ItemHistorico(BaseModel):
+    """uma sessao do estudante; nota e percentual vazios ate ela ser avaliada."""
+
+    id: str
+    etapa: Etapa
+    perfil: str
+    dificuldade: Dificuldade
+    criada_em: datetime
+    # concluida = a rubrica ja avaliou (etapa feedback)
+    concluida: bool
+    nota: float | None = None
+    descobertas_pct: float | None = None
+
+
+class PontoEvolucao(BaseModel):
+    """nota e percentual de uma sessao avaliada, na ordem em que aconteceram."""
+
+    numero: int = Field(ge=1, description="1 = primeira sessao avaliada")
+    sessao_id: str
+    criada_em: datetime
+    nota: float
+    # None quando o caso nao tinha informacao oculta
+    descobertas_pct: float | None = None
+
+
+class Historico(BaseModel):
+    """lista de sessoes (da mais nova) e evolucao so das avaliadas (da mais antiga)."""
+
+    sessoes: list[ItemHistorico]
+    evolucao: list[PontoEvolucao]

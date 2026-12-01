@@ -28,6 +28,7 @@ PROTEGIDAS = [
     ("get", f"/api/sessoes/{uuid4()}", None),
     ("post", f"/api/sessoes/{uuid4()}/mensagens", {"texto": "oi"}),
     ("post", f"/api/sessoes/{uuid4()}/anamnese/encerrar", None),
+    ("get", "/api/historico", None),
     ("get", "/api/auth/eu", None),
 ]
 

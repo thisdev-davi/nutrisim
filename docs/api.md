@@ -159,6 +159,23 @@ Card: NS-051. O estudante encerra o retorno, e a sessão passa para a etapa `fee
 | `avaliacao_nao_gerada` | 503 | o LLM não devolveu uma avaliação completa ou estava indisponível; a sessão continua no retorno | a mensagem e "Tentar de novo" |
 | `avaliacao_nao_encontrada` | 404 | `GET .../feedback` antes de encerrar o retorno | volta para a tela de retorno |
 
+## Histórico e evolução
+
+Card: NS-053. Alimenta a tela de histórico e o gráfico de evolução do estudante (RF11).
+
+| Rota | Corpo | Resposta | Card |
+|---|---|---|---|
+| `GET /api/historico` | – | `Historico` | NS-053 |
+
+1. A resposta tem duas listas:
+   - `sessoes`: todas as sessões do estudante, da **mais nova para a mais antiga**. Cada item traz `id`, `etapa`, `perfil` (nome legível), `dificuldade`, `criada_em`, `concluida`, `nota` e `descobertas_pct`.
+   - `evolucao`: só as sessões **já avaliadas**, da **mais antiga para a mais nova**, prontas para o gráfico. Cada ponto traz `numero` (1 é a primeira sessão avaliada), `sessao_id`, `criada_em`, `nota` e `descobertas_pct`.
+2. `concluida` é verdadeiro quando a sessão está na etapa `feedback`. Enquanto a sessão não for avaliada, `nota` e `descobertas_pct` vêm `null`, e ela não entra na `evolucao`.
+3. `descobertas_pct` também fica `null` na sessão avaliada cujo caso não tinha informação oculta. A `nota` entra na `evolucao` mesmo assim.
+4. A rota devolve só o resumo: data, perfil, dificuldade e as duas notas. O detalhe de cada sessão fica em `GET /api/sessoes/{id}/feedback`, e a conversa em `GET /api/sessoes/{id}`.
+5. Cada estudante vê só o próprio histórico, e a sessão de outro nunca aparece. Estudante sem sessões recebe `{"sessoes": [], "evolucao": []}`, com `200`.
+6. Diferente do `GET /api/sessoes` da tela de Início, que devolve só as 6 últimas, esta rota devolve todas.
+
 ## Busca de alimentos
 
 `GET /api/alimentos?nome={termo}` busca até 50 alimentos da base TACO. O
