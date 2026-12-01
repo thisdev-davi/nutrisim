@@ -43,8 +43,13 @@ TROCA = {
 FORA_DA_REFEICAO = TROCA | {"refeicao": "Jantar", "original_id": 2}  # sem feijao
 ESTIMATIVA = {"adesao": ADESAO, "trocas": [TROCA]}
 # ideal: 200 + 80 + 100; realista: almoco pela metade com macarrao no lugar do
-# arroz (100 g x 1,5 + 50 g x 0,8) e jantar inteiro (100)
-KCAL_IDEAL, KCAL_REALISTA = 380, 290
+# arroz (100 g x 1,5 + 50 g x 0,8) e jantar inteiro (100), mais a metade pulada
+# do almoco (140 de 380 kcal do plano) comida no nivel do get
+_P = json.loads(EXEMPLO)["paciente"]
+GET = cenario.get(
+    _P["genero"], _P["idade"], _P["peso_kg"], _P["altura_cm"], _P["atividade_fisica"]
+)
+KCAL_IDEAL, KCAL_REALISTA = 380, round(290 + 140 / 380 * GET, 6)
 # mesma conta na proteina: 5 + 4,8 + 2,5 e 10 + 2,4 + 2,5
 PROTEINA_IDEAL, PROTEINA_REALISTA = 12.3, 14.9
 

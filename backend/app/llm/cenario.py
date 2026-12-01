@@ -17,7 +17,7 @@ from app.db import modelos
 from app.llm import cliente
 from app.motor.adequacao import calcular_adequacao
 from app.motor.composicao import NUTRIENTES, Item, Resultado, calcular_refeicao
-from app.motor.energia import Sexo
+from app.motor.energia import Sexo, get
 from app.motor.projecao import AVISO, projetar_peso
 from app.schemas.api import (
     AdequacaoNutriente,
@@ -308,9 +308,14 @@ def adequacao_api(total: Resultado, genero: Sexo, idade: int) -> dict:
 
 
 def _cenario(
-    paciente: FichaPaciente, taco: Taco, consumo: list[tuple[int, float]]
+    paciente: FichaPaciente,
+    taco: Taco,
+    consumo: list[tuple[int, float]],
+    kcal_fora: float = 0,
 ) -> dict[str, Any]:
     """peso e adequacao do consumo medio, tudo pelo motor.
+
+    `kcal_fora` e o que se come fora do plano: entra so no peso, sem nutrientes.
 
     Returns:
         campos comuns de Cenario.
@@ -323,7 +328,7 @@ def _cenario(
         paciente.peso_kg,
         paciente.altura_cm,
         paciente.atividade_fisica,
-        total.valores["kcal"],
+        total.valores["kcal"] + kcal_fora,
     )
     peso = [PontoSemana(semana=s, peso_kg=p) for s, p in enumerate(pesos)]
     return {"peso": peso, "adequacao": adequacao}
@@ -348,12 +353,30 @@ def gerar_cenarios(db: Session, sessao: modelos.Sessao) -> Cenarios:
     adesao = {a.refeicao: a.adesao for a in estimativa.adesao}
     trocas = {(t.refeicao, t.original_id): t.substituto_id for t in estimativa.trocas}
     # ponytail: o substituto entra com as mesmas gramas do original
-    ideal, realista = [], []
+    ideal, realista, pulado = [], [], []
     for r in plano.refeicoes:
         for i in r.itens:
             ideal.append((i.alimento_id, i.gramas))
             id_ = trocas.get((r.nome, i.alimento_id), i.alimento_id)
             realista.append((id_, i.gramas * adesao[r.nome]))
+            pulado.append((i.alimento_id, i.gramas * (1 - adesao[r.nome])))
+    # quem sai do plano volta a comer como antes, nao jejua: a fracao de energia
+    # pulada vira a mesma fracao do get (manutencao)
+    # ponytail: get como consumo habitual; o recordatorio e texto livre, sem kcal
+    kcal = {
+        nome: calcular_refeicao([
+            Item(taco[i][0], g, taco[i][1]) for i, g in c
+        ]).valores["kcal"]
+        for nome, c in {"ideal": ideal, "pulado": pulado}.items()
+    }
+    gasto = get(
+        paciente.genero,
+        paciente.idade,
+        paciente.peso_kg,
+        paciente.altura_cm,
+        paciente.atividade_fisica,
+    )
+    kcal_fora = kcal["pulado"] / kcal["ideal"] * gasto if kcal["ideal"] else 0
 
     substituicoes = [
         Substituicao(
@@ -369,7 +392,7 @@ def gerar_cenarios(db: Session, sessao: modelos.Sessao) -> Cenarios:
     return Cenarios(
         ideal=Cenario(**_cenario(paciente, taco, ideal)),
         realista=CenarioRealista(
-            **_cenario(paciente, taco, realista),
+            **_cenario(paciente, taco, realista, kcal_fora),
             adesao=estimativa.adesao,
             substituicoes=substituicoes,
         ),

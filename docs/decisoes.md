@@ -113,6 +113,20 @@ Cada decisão importante fica registrada aqui, com contexto e consequências, pa
 
 ---
 
+## ADR-007 — O que fica fora do plano é comido no nível do GET
+
+**Status:** aceita · **Data:** 30/11/2026
+
+**Contexto.** No cenário realista, a parte não seguida de cada refeição contava como 0 kcal. Com 50% de adesão no almoço, o paciente comia metade do almoço e mais nada, como num jejum parcial. Num caso de 92,5 kg, isso projetou 17 kg a menos em 8 semanas.
+
+**Decisão.** A fração da energia do plano que o paciente não segue é trocada pela mesma fração do GET. Quem sai do plano volta a comer como comia antes e mantém o peso nessa parte do dia. Essa energia entra só na projeção de peso. A adequação de nutrientes continua mostrando só o que vem do plano.
+
+**Consequências.**
+- (+) A adesão baixa aproxima o peso da manutenção em vez de acelerar a perda.
+- (−) O GET é uma aproximação do consumo habitual. O recordatório é texto livre e não tem kcal; um paciente com consumo acima do GET perde menos peso do que o modelo mostra.
+
+---
+
 ## Modelo
 
 ```markdown
