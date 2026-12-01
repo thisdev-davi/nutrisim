@@ -1,5 +1,6 @@
 # cliente do llm (NS-018): saida estruturada validada e tokens registrados
 import os
+from collections.abc import Iterator
 from functools import cache
 from typing import Any, TypeVar
 from uuid import UUID
@@ -22,6 +23,8 @@ TENTATIVAS = 3
 # 4xx fica de fora de proposito: e bug nosso, nao sobrecarga; o timeout
 # (APITimeoutError) e um APIConnectionError
 ERROS_PASSAGEIROS = (InternalServerError, RateLimitError, APIConnectionError)
+# segundos sem dado no stream: o gemini as vezes trava minutos sem responder
+TIMEOUT_STREAM = 30
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -132,3 +135,73 @@ def gerar(  # noqa: PLR0913
     raise SaidaInvalidaError(
         f"{tarefa}: saida invalida em {TENTATIVAS} tentativas"
     ) from erro
+
+
+def _eventos(tarefa: str, **kwargs: Any) -> Iterator[Any]:  # noqa: ANN401
+    """eventos do stream do provedor, com o erro passageiro traduzido.
+
+    Yields:
+        eventos do sdk, em ordem.
+
+    Raises:
+        LLMIndisponivelError: o provedor falhou de forma passageira.
+    """
+    try:
+        # o with fecha a conexao se o estudante sair no meio
+        with _cliente().interactions.create(
+            stream=True, store=False, timeout=TIMEOUT_STREAM, **kwargs
+        ) as e:
+            yield from e
+    except ERROS_PASSAGEIROS as e:
+        raise LLMIndisponivelError(f"{tarefa}: provedor indisponivel") from e
+
+
+def transmitir(
+    db: Session,
+    *,
+    tarefa: str,
+    entrada: str,
+    instrucao: str,
+    sessao_id: UUID | None = None,
+) -> Iterator[str]:
+    """pede ao llm texto puro e devolve os pedacos assim que chegam (NS-070).
+
+    Sem nova tentativa: depois do primeiro pedaco o estudante ja leu o texto.
+    Os tokens entram em chamadas_llm quando o stream termina.
+
+    Args:
+        db: sessao do banco onde os tokens sao registrados.
+        tarefa: nome da tarefa (paciente, retorno).
+        entrada: mensagem do usuario para o llm.
+        instrucao: prompt de sistema.
+        sessao_id: sessao do estudante, quando houver.
+
+    Yields:
+        pedacos do texto, em ordem.
+
+    Raises:
+        SaidaInvalidaError: o llm terminou sem texto.
+        LLMIndisponivelError: o provedor falhou ou mandou erro no stream.
+    """
+    modelo = os.environ["LLM_MODELO"]
+    vazio = True
+    for evento in _eventos(
+        tarefa, model=modelo, input=entrada, system_instruction=instrucao
+    ):
+        texto = getattr(getattr(evento, "delta", None), "text", None)
+        if texto:
+            vazio = False
+            yield texto
+        elif evento.event_type == "interaction.completed":
+            registrar_uso(
+                db,
+                evento.interaction,
+                tarefa=tarefa,
+                modelo=modelo,
+                tentativa=1,
+                sessao_id=sessao_id,
+            )
+        elif evento.event_type == "error":
+            raise LLMIndisponivelError(f"{tarefa}: erro no stream")
+    if vazio:
+        raise SaidaInvalidaError(f"{tarefa}: stream sem texto")
