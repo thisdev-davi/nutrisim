@@ -176,3 +176,15 @@ def test_put_devolve_as_violacoes_do_motor(banco, usuario):
     sessao.ficha["paciente"]["orcamento_mensal_reais"] = 30  # R$ 1/dia
     violacoes = client.put(url(sessao), json=PLANO).json()["violacoes"]
     assert [v["tipo"] for v in violacoes] == ["orcamento"]  # custo de R$ 1,50/dia
+
+
+def test_refeicao_sem_itens_calcula_zero_sem_quebrar(banco, usuario):
+    """plano vazio: o motor devolve zeros, custo zero e nada sem preco (NS-055)."""
+    sessao = nova_sessao(banco, usuario)
+    resposta = client.put(
+        url(sessao), json={"refeicoes": [{"nome": "Almoco", "itens": []}]}
+    )
+    assert resposta.status_code == status.HTTP_200_OK
+    corpo = resposta.json()
+    assert corpo["total"]["valores"]["kcal"] == 0
+    assert (corpo["custo_diario_reais"], corpo["sem_preco"]) == (0, [])
