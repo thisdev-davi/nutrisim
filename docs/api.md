@@ -2,7 +2,7 @@
 
 O contrato vivo é o OpenAPI gerado pelo código: rode o backend e abra `http://localhost:8000/docs`. Lá ficam as rotas, os corpos e as respostas de cada endpoint (resumo no [`backend/README.md`](../backend/README.md#contrato-da-api)). Este arquivo cobre o que o OpenAPI não mostra: **como o frontend consome o stream do paciente** e **como exibe cada erro**.
 
-Card: NS-007. As etapas 1 (caso) e 2 (anamnese) estão construídas. As etapas 3 (plano) e 4 (cenários) já têm contrato, descrito [mais abaixo](#etapas-3-e-4-plano-e-cenários). A conversa da etapa 5 (retorno) está [em seguida](#etapa-5-consulta-de-retorno); a rubrica entra com a NS-051.
+Card: NS-007. As etapas 1 (caso) e 2 (anamnese) estão construídas. As etapas 3 (plano) e 4 (cenários) já têm contrato, descrito [mais abaixo](#etapas-3-e-4-plano-e-cenários). A conversa da etapa 5 (retorno) está [em seguida](#etapa-5-consulta-de-retorno); o feedback da rubrica está [logo depois](#feedback-por-rubrica).
 
 ## Regras gerais
 
@@ -131,6 +131,33 @@ Card: NS-050. A sessão chega à etapa `retorno` por `POST .../cenarios/encerrar
 2. A rota de mensagens só aceita perguntas nas etapas `anamnese` e `retorno`. Nas outras, responde `409 etapa_invalida` antes de abrir o stream.
 3. Cada item de `mensagens` no `GET /api/sessoes/{id}` traz `etapa` (`anamnese` ou `retorno`). A tela de retorno (NS-052) mostra só as falas com `etapa: "retorno"`; o histórico completo continua disponível para o feedback.
 4. O paciente lembra da anamnese, e uma informação revelada nela continua revelada no retorno. Os números do motor (peso, adequação, percentual de adesão) não chegam ao paciente: ele fala em palavras ("segui poucas vezes", "a balança quase não mudou").
+
+## Feedback por rubrica
+
+Card: NS-051. O estudante encerra o retorno, e a sessão passa para a etapa `feedback` (sessão concluída).
+
+| Rota | Corpo | Resposta | Card |
+|---|---|---|---|
+| `POST /api/sessoes/{id}/retorno/encerrar` | – | `Avaliacao` | NS-051 |
+| `GET /api/sessoes/{id}/feedback` | – | `Avaliacao` | NS-051 |
+
+1. `POST .../retorno/encerrar` só vale na etapa `retorno`. Na primeira chamada avalia a consulta (alguns segundos, então mostre carregamento) e grava o resultado; nas seguintes devolve o salvo, sem chamar o LLM. Fora do retorno, responde `409 etapa_invalida`.
+2. Depois de encerrado, `/mensagens` responde `409`: o paciente não conversa mais.
+3. `GET .../feedback` reabre o feedback de uma sessão concluída. Antes da avaliação, responde `404 avaliacao_nao_encontrada`.
+4. A etapa `feedback` indica sessão concluída. A tela inicial e o histórico (NS-053) usam esse estado; a `nota` também fica disponível em `sessoes.avaliacao`.
+5. A `Avaliacao` traz:
+   - `nota` (0 a 100) e `criterios`, com `nivel`, `pontos`, `peso` e `justificativa` de cada um;
+   - `pontos_fortes` e `lacunas`;
+   - `descobertas` e `nao_descobertas`: as informações ocultas da ficha, com o trecho em que o paciente revelou;
+   - `descobertas_pct`: o percentual de informações descobertas, `null` se o caso não tinha nenhuma;
+   - `conduta_esperada` e `conduta_escolhida`: `plano` ou `encaminhamento`.
+6. **Quem calcula o quê:** o LLM só escolhe o nível de cada critério e acha as informações reveladas. Os pontos (peso × fração do nível), a nota, o percentual e o nível do critério 4 (informações omitidas) saem das contas do backend. Os critérios e os pesos vêm dos arquivos de `content/rubricas/`.
+7. Sessão encaminhada (ADR-006): a avaliação usa a rubrica do encaminhamento, com a conduta e o motivo, sem plano nem cenários.
+
+| `codigo` | Status | Quando | O que o front exibe |
+|---|---|---|---|
+| `avaliacao_nao_gerada` | 503 | o LLM não devolveu uma avaliação completa ou estava indisponível; a sessão continua no retorno | a mensagem e "Tentar de novo" |
+| `avaliacao_nao_encontrada` | 404 | `GET .../feedback` antes de encerrar o retorno | volta para a tela de retorno |
 
 ## Busca de alimentos
 
