@@ -585,7 +585,7 @@ Barra do topo, sempre visível ao lado da Sidebar: onde a pessoa está, à esque
 |---|---|
 | Barra | altura 56px, padding `0 space-4 0 space-3`, fundo `chrome`, sem borda |
 | Trilha | Geist 400 14/20px `fg-muted`, separador "/" em `line-strong`, item atual em `fg` com `aria-current="page"` |
-| Tema | `Moon` no escuro ("Usar tema claro"), `Sun` no claro ("Usar tema escuro") |
+| Tema | `Moon` no escuro e `Sun` no claro, trocados só por CSS; rótulo fixo "Trocar tema" |
 | Conta | `ns-avatar-btn` de 32px com avatar de 28px e `aria-haspopup="menu"`; o menu tem Perfil e Sair |
 | Celular | padding `0 space-2`, botões de 44px, sem trilha |
 

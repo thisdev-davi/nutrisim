@@ -11,17 +11,17 @@ import { Select } from "@/components/ui/Select";
 import { Button, estiloBotao } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { Etapas } from "@/components/ui/Etapas";
+import { DIFICULDADE, type Sessao } from "../../sessoes/[id]/_anamnese/AnamneseChat";
 
 interface Perfil { id: string; nome: string; descricao: string; }
-type Dificuldade = "facil" | "medio" | "dificil";
+type Dificuldade = Sessao["dificuldade"];
 interface Opcoes { perfis: Perfil[]; dificuldades: Dificuldade[]; }
 interface NovaSessao { perfil_id: string; dificuldade: Dificuldade; }
-interface Sessao { id: string; }
 
-const DIFICULDADES: Record<Dificuldade, { rotulo: string; texto: string }> = {
-  facil: { rotulo: "Fácil", texto: "Colaborativo: conta a rotina com detalhes e quase não esconde nada." },
-  medio: { rotulo: "Média", texto: "Ambivalente: responde curto, subestima porções e esconde alguns hábitos." },
-  dificil: { rotulo: "Difícil", texto: "Resistente: respostas vagas, esquece itens e só revela hábitos com as perguntas certas." },
+const DESCRICAO: Record<Dificuldade, string> = {
+  facil: "Colaborativo: conta a rotina com detalhes e quase não esconde nada.",
+  medio: "Ambivalente: responde curto, subestima porções e esconde alguns hábitos.",
+  dificil: "Resistente: respostas vagas, esquece itens e só revela hábitos com as perguntas certas.",
 };
 
 const CONTEUDO_FICHA = ["História de vida", "Rotina de trabalho", "Limitações financeiras", "Resistências alimentares"];
@@ -92,11 +92,7 @@ export default function NovoCasoPage() {
           ) : erroCarregar ? (
             <Alert
               type="danger"
-              action={
-                <button type="button" onClick={() => recarregarOpcoes()} className="text-[13px] font-medium underline cursor-pointer">
-                  Tentar de novo
-                </button>
-              }
+              onTentar={() => recarregarOpcoes()}
             >
               Não foi possível carregar os perfis. Verifique a conexão.
             </Alert>
@@ -128,8 +124,8 @@ export default function NovoCasoPage() {
                         className="relative flex flex-col gap-1 px-4 py-3.5 border border-line-strong rounded-lg cursor-pointer transition-colors hover:border-fg-muted has-checked:border-fg has-checked:bg-surface-raised has-checked:shadow-[inset_0_0_0_1px_var(--fg)] has-focus-visible:outline-2 has-focus-visible:outline-accent has-focus-visible:outline-offset-2"
                       >
                         <input type="radio" name="dificuldade" value={d} checked={dificuldade === d} onChange={() => setDificuldade(d)} className="absolute opacity-0 pointer-events-none" />
-                        <span className="text-[14px] leading-5 font-medium">{DIFICULDADES[d].rotulo}</span>
-                        <span className="text-[13px] leading-5 text-fg-muted">{DIFICULDADES[d].texto}</span>
+                        <span className="text-[14px] leading-5 font-medium capitalize">{DIFICULDADE[d]}</span>
+                        <span className="text-[13px] leading-5 text-fg-muted">{DESCRICAO[d]}</span>
                       </label>
                     ))}
                   </div>

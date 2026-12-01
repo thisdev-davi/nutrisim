@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import Link from "next/link";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NotebookPen, Search, Send, Sparkle } from "lucide-react";
 import { api, type Erro } from "@/lib/api";
 import { enviarMensagem } from "@/lib/sse";
@@ -43,6 +43,20 @@ const consultaSessao = (id: string) => ({ queryKey: chaveSessao(id), queryFn: ()
 
 export function useSessao(id: string) {
   return useQuery({ ...consultaSessao(id), retry: false });
+}
+
+// encerrar uma etapa so troca a etapa no cache; a pagina troca de tela sozinha
+export function useAvancar(sessaoId: string, caminho: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (corpo?: { motivo: string }) => api<{ etapa: Etapa }>(`/sessoes/${sessaoId}/${caminho}`, { method: "POST", body: corpo && JSON.stringify(corpo) }),
+    onSuccess: ({ etapa }) => {
+      queryClient.setQueryData<Sessao>(chaveSessao(sessaoId), (s) => s && { ...s, etapa });
+      queryClient.invalidateQueries({ queryKey: ["sessoes"] });
+    },
+    // outra aba ja mudou a etapa: recarrega a sessao e vai para a tela certa
+    onError: (e: Erro) => e.codigo === "etapa_invalida" && queryClient.invalidateQueries({ queryKey: chaveSessao(sessaoId) }),
+  });
 }
 
 function Fala({ nome, meta, ocupado, children }: { nome?: string; meta: string; ocupado?: boolean; children: ReactNode }) {
@@ -161,7 +175,7 @@ export function AnamneseChat({ sessaoId }: { sessaoId: string }) {
       <div className="w-full max-w-[720px] mx-auto px-4 py-8">
         <Alert
           type="danger"
-          action={<button type="button" onClick={() => refetch()} className="text-[13px] font-medium underline cursor-pointer">Tentar de novo</button>}
+          onTentar={() => refetch()}
         >
           {erro.mensagem ?? "Não foi possível carregar a conversa."}
         </Alert>

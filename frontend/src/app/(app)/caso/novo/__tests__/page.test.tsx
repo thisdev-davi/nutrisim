@@ -27,7 +27,7 @@ describe("NovoCasoPage", () => {
 
     const botao = await screen.findByRole("button", { name: /Gerar paciente e iniciar/ });
     expect(botao).toBeDisabled();
-    expect(screen.getByRole("radio", { name: /Média/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /média/i })).toBeChecked();
 
     await user.selectOptions(screen.getByLabelText("Patologia ou objetivo"), "adulto-diabetes-tipo2");
     await user.click(botao);

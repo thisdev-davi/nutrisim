@@ -11,7 +11,6 @@ import { estiloBotao } from "@/components/ui/Button";
 import { ETAPAS, Progresso } from "@/components/ui/Etapas";
 import { DIFICULDADE, type Sessao } from "./sessoes/[id]/_anamnese/AnamneseChat";
 import { NUMERO_ETAPA } from "./sessoes/[id]/EtapaSessao";
-import type { Etapa } from "./sessoes/[id]/_anamnese/AnamneseChat";
 
 interface Resumo extends Pick<Sessao, "id" | "etapa" | "dificuldade" | "paciente"> {
   perfil: string;
@@ -28,7 +27,7 @@ export default function InicioPage() {
 
   // ponytail: nenhuma sessao conclui antes da etapa 5, entao a mais nova e a que continua
   const [atual, ...recentes] = sessoes ?? [];
-  const etapa = atual && (NUMERO_ETAPA[atual.etapa as Etapa] ?? 1);
+  const etapa = atual && NUMERO_ETAPA[atual.etapa];
   const nome = usuario?.nome.split(" ")[0];
 
   return (
@@ -47,7 +46,7 @@ export default function InicioPage() {
       {isPending ? (
         <div aria-busy="true" aria-label="Carregando as sessões" className="h-[104px] rounded-lg bg-surface-raised" />
       ) : error ? (
-        <Alert type="danger" action={<button type="button" onClick={() => refetch()} className="text-[13px] font-medium underline cursor-pointer">Tentar de novo</button>}>
+        <Alert type="danger" onTentar={() => refetch()}>
           Não foi possível carregar suas sessões. Verifique a conexão.
         </Alert>
       ) : !atual ? (
