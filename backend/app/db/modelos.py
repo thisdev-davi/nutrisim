@@ -49,12 +49,14 @@ class Sessao(Base):
 
 
 class Mensagem(Base):
-    """uma fala da anamnese, do estudante ou do paciente."""
+    """uma fala da anamnese ou do retorno, do estudante ou do paciente."""
 
     __tablename__ = "mensagens"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     sessao_id: Mapped[UUID] = mapped_column(ForeignKey("sessoes.id"), index=True)
+    # etapa da conversa: "anamnese" ou "retorno" (NS-050)
+    etapa: Mapped[str] = mapped_column(server_default="anamnese")
     autor: Mapped[str]
     texto: Mapped[str]
     criada_em: Mapped[datetime] = mapped_column(

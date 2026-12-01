@@ -2,7 +2,7 @@
 
 O contrato vivo é o OpenAPI gerado pelo código: rode o backend e abra `http://localhost:8000/docs`. Lá ficam as rotas, os corpos e as respostas de cada endpoint (resumo no [`backend/README.md`](../backend/README.md#contrato-da-api)). Este arquivo cobre o que o OpenAPI não mostra: **como o frontend consome o stream do paciente** e **como exibe cada erro**.
 
-Card: NS-007. As etapas 1 (caso) e 2 (anamnese) estão construídas. As etapas 3 (plano) e 4 (cenários) já têm contrato, descrito [mais abaixo](#etapas-3-e-4-plano-e-cenários), e a 5 entra quando for construída.
+Card: NS-007. As etapas 1 (caso) e 2 (anamnese) estão construídas. As etapas 3 (plano) e 4 (cenários) já têm contrato, descrito [mais abaixo](#etapas-3-e-4-plano-e-cenários). A conversa da etapa 5 (retorno) está [em seguida](#etapa-5-consulta-de-retorno); a rubrica entra com a NS-051.
 
 ## Regras gerais
 
@@ -103,6 +103,7 @@ Contrato combinado antes da implementação (NS-041, NS-044, NS-045 e NS-046). O
 | `POST /api/sessoes/{id}/plano/encerrar` | – | `EtapaAtual` com `{"etapa": "cenarios"}` | NS-041 |
 | `POST /api/sessoes/{id}/plano/encaminhar` | `NovoEncaminhamento` | `EtapaAtual` com `{"etapa": "retorno"}` | NS-041 (NS-071) |
 | `POST /api/sessoes/{id}/cenarios` | – | `Cenarios` | NS-046 |
+| `POST /api/sessoes/{id}/cenarios/encerrar` | – | `EtapaAtual` com `{"etapa": "retorno"}` | NS-050 |
 
 1. Ao encerrar a anamnese, a sessão passa para a etapa `plano`.
 2. A tela do plano (NS-042) manda o **plano inteiro** num `PUT` a cada mudança, com debounce de uns 400 ms, e redesenha a tela com a resposta: totais, adequação, GET, violações e custo. Não existe rota por item.
@@ -120,6 +121,16 @@ Erros novos (o formato é o mesmo de [Como exibir cada erro](#como-exibir-cada-e
 | `plano_nao_encontrado` | 404 | `GET` do plano ou encerramento antes do primeiro `PUT` | a tela do plano vazia, sem erro |
 | `alimento_invalido` | 422 | algum `alimento_id` não existe na TACO | é bug do front, porque os ids vêm da busca: mensagem genérica |
 | `cenario_nao_gerado` | 503 | o LLM não devolveu uma estimativa válida ou estava indisponível | a mensagem e "Tentar de novo" |
+| `cenario_nao_encontrado` | 404 | `POST .../cenarios/encerrar` antes de gerar os cenários | gera os cenários (`POST .../cenarios`) e tenta de novo |
+
+## Etapa 5: consulta de retorno
+
+Card: NS-050. A sessão chega à etapa `retorno` por `POST .../cenarios/encerrar` (só na etapa `cenarios` e depois de gerar os cenários) ou pelo encaminhamento (NS-071).
+
+1. A conversa usa a **mesma rota** da anamnese, `POST /api/sessoes/{id}/mensagens`, com o mesmo stream, o mesmo reenvio e os mesmos erros. O paciente relata as dificuldades coerentes com o cenário realista: as refeições que seguiu pouco, as trocas e o motivo delas. Se a sessão foi encaminhada, ele conta como foi seguir o encaminhamento.
+2. A rota de mensagens só aceita perguntas nas etapas `anamnese` e `retorno`. Nas outras, responde `409 etapa_invalida` antes de abrir o stream.
+3. Cada item de `mensagens` no `GET /api/sessoes/{id}` traz `etapa` (`anamnese` ou `retorno`). A tela de retorno (NS-052) mostra só as falas com `etapa: "retorno"`; o histórico completo continua disponível para o feedback.
+4. O paciente lembra da anamnese, e uma informação revelada nela continua revelada no retorno. Os números do motor (peso, adequação, percentual de adesão) não chegam ao paciente: ele fala em palavras ("segui poucas vezes", "a balança quase não mudou").
 
 ## Busca de alimentos
 

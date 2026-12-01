@@ -28,7 +28,7 @@ A documentação interativa da API (OpenAPI) fica em `http://localhost:8000/docs
 
 ## Contrato da API
 
-O contrato com o frontend é o OpenAPI gerado pelo código (`/docs`). As rotas ficam sob `/api`. O `POST /api/sessoes` gera o caso com o LLM e salva a sessão no banco (NS-019). O paciente responde com o LLM (prompt em `app/llm/prompts/paciente-v2.md`) e cada pergunta e resposta fica na tabela `mensagens` (NS-020). Antes da resposta, uma chamada com `gatilhos-v1.md` decide quais omissões a conversa já acionou, e só essas entram no prompt do paciente (NS-073). No cenário realista (NS-046), o LLM (prompt em `app/llm/prompts/cenario-v1.md`) estima só a adesão por refeição e as trocas, escolhendo os substitutos pela ferramenta de busca na TACO; composição, adequação e peso saem do motor.
+O contrato com o frontend é o OpenAPI gerado pelo código (`/docs`). As rotas ficam sob `/api`. O `POST /api/sessoes` gera o caso com o LLM e salva a sessão no banco (NS-019). O paciente responde com o LLM (prompt em `app/llm/prompts/paciente-v2.md`) e cada pergunta e resposta fica na tabela `mensagens` (NS-020). Antes da resposta, uma chamada com `gatilhos-v1.md` decide quais omissões a conversa já acionou, e só essas entram no prompt do paciente (NS-073). No cenário realista (NS-046), o LLM (prompt em `app/llm/prompts/cenario-v1.md`) estima só a adesão por refeição e as trocas, escolhendo os substitutos pela ferramenta de busca na TACO; composição, adequação e peso saem do motor. Na consulta de retorno (NS-050), o mesmo paciente responde pela mesma rota de mensagens com o prompt `retorno-v1.md`, que recebe a anamnese e, em palavras e sem números, a adesão e as trocas do cenário realista (ou o motivo do encaminhamento); cada fala é gravada com a etapa em que foi dita (`anamnese` ou `retorno`).
 
 | Rota | Etapa | O que faz |
 |---|---|---|
@@ -39,9 +39,10 @@ O contrato com o frontend é o OpenAPI gerado pelo código (`/docs`). As rotas f
 | `POST /api/sessoes` | 1 | cria o caso e a sessão |
 | `GET /api/sessoes` | NS-037 | últimas sessões do estudante, para o Início |
 | `GET /api/sessoes/{id}` | 2 | estado e histórico, para retomar |
-| `POST /api/sessoes/{id}/mensagens` | 2 | fala do paciente em SSE |
+| `POST /api/sessoes/{id}/mensagens` | 2 e 5 | fala do paciente em SSE, na anamnese ou no retorno; nas outras etapas, `409` |
 | `POST /api/sessoes/{id}/anamnese/encerrar` | 2 | encerra a anamnese e vai para o plano |
 | `POST /api/sessoes/{id}/cenarios` | 4 | gera os cenários ideal e realista na primeira chamada e devolve os salvos nas seguintes (NS-046) |
+| `POST /api/sessoes/{id}/cenarios/encerrar` | 4 | encerra os cenários e vai para o retorno (NS-050) |
 | `GET /api/alimentos?nome={termo}` | NS-013 | busca até 50 alimentos por nome, ignorando maiúsculas e acentos |
 
 - **Streaming (SSE):** vários eventos `trecho` (`{"texto"}`), depois `fim` (`{"mensagem_id"}`) ou `erro` (`{"codigo", "mensagem"}`).
