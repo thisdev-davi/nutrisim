@@ -11,6 +11,7 @@ from google.genai import types
 # sem alias publico no sdk 2.x para os erros da api de interactions
 from google.genai._gaos.lib.compat_errors import (  # noqa: PLC2701
     APIConnectionError,
+    APITimeoutError,
     InternalServerError,
     RateLimitError,
 )
@@ -81,6 +82,7 @@ def gerar(  # noqa: PLR0913
     instrucao: str,
     sessao_id: UUID | None = None,
     modelo: str | None = None,
+    timeout: float | None = None,
 ) -> T:
     """pede ao llm uma saida no schema e valida com pydantic.
 
@@ -95,16 +97,20 @@ def gerar(  # noqa: PLR0913
         sessao_id: sessao do estudante, quando houver.
         modelo: modelo do gemini; vazio usa LLM_MODELO (o juiz do eval passa
             LLM_MODELO_JUIZ).
+        timeout: segundos por tentativa; estourou, tenta de novo. Vazio usa o
+            padrao do sdk e nao tenta de novo.
 
     Returns:
         saida validada.
 
     Raises:
         SaidaInvalidaError: nenhuma tentativa passou no schema.
-        LLMIndisponivelError: o provedor falhou de forma passageira.
+        LLMIndisponivelError: o provedor falhou de forma passageira ou estourou
+            o timeout em todas as tentativas.
     """
     modelo = modelo or os.environ["LLM_MODELO"]
-    erro: ValidationError | None = None
+    limite = {} if timeout is None else {"timeout": timeout}
+    erro: Exception | None = None
     for tentativa in range(1, TENTATIVAS + 1):
         try:
             resposta = _cliente().interactions.create(
@@ -117,7 +123,14 @@ def gerar(  # noqa: PLR0913
                     "mime_type": "application/json",
                     "schema": schema.model_json_schema(),
                 },
+                **limite,
             )
+        except APITimeoutError as e:
+            # o gemini as vezes trava dezenas de segundos; outra chamada volta em ~1 s
+            if not limite:
+                raise LLMIndisponivelError(f"{tarefa}: provedor indisponivel") from e
+            erro = e
+            continue
         except ERROS_PASSAGEIROS as e:
             raise LLMIndisponivelError(f"{tarefa}: provedor indisponivel") from e
         registrar_uso(
@@ -132,6 +145,8 @@ def gerar(  # noqa: PLR0913
             return schema.model_validate_json(resposta.output_text or "")
         except ValidationError as e:
             erro = e
+    if isinstance(erro, APITimeoutError):
+        raise LLMIndisponivelError(f"{tarefa}: timeout em {TENTATIVAS} tentativas")
     raise SaidaInvalidaError(
         f"{tarefa}: saida invalida em {TENTATIVAS} tentativas"
     ) from erro

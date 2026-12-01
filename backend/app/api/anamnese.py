@@ -52,6 +52,8 @@ PROMPTS = Path(__file__).parents[1] / "llm" / "prompts"
 PROMPT = PROMPTS / "paciente-v3.md"
 PROMPT_GATILHOS = PROMPTS / "gatilhos-v1.md"
 PROMPT_RETORNO = PROMPTS / "retorno-v2.md"
+# segundos por tentativa; o normal e ~1,3 s, e o gemini as vezes trava 30 s ou mais
+TIMEOUT_GATILHOS = 8
 # etapas em que o estudante conversa com o paciente
 CONVERSAS = (Etapa.ANAMNESE, Etapa.RETORNO)
 
@@ -120,6 +122,7 @@ def falar(  # noqa: PLR0913  o retorno acrescenta um argumento
         entrada=entrada,
         instrucao=PROMPT_GATILHOS.read_text(encoding="utf-8") + gatilhos,
         sessao_id=sessao_id,
+        timeout=TIMEOUT_GATILHOS,
     ).acionados
     omissoes = [o for i, o in enumerate(paciente.omissoes) if i in acionados]
     ficha = paciente.model_copy(update={"omissoes": omissoes})

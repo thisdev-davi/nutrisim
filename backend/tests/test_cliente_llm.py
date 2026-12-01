@@ -1,7 +1,9 @@
 from contextlib import closing
 from types import SimpleNamespace
 
+import httpx
 import pytest
+from google.genai._gaos.lib.compat_errors import APITimeoutError  # noqa: PLC2701
 from pydantic import BaseModel
 
 from app.llm import cliente
@@ -164,3 +166,59 @@ def test_stream_com_evento_de_erro_e_provedor_indisponivel(monkeypatch):
     monkeypatch.setenv("LLM_MODELO", "modelo-teste")
     with pytest.raises(cliente.LLMIndisponivelError):
         transmitir(BancoFalso())
+
+
+def provedor_que_trava(monkeypatch, travadas: int):
+    """o gemini estoura o timeout nas primeiras chamadas e depois responde.
+
+    Returns:
+        argumentos de cada chamada ao provedor.
+    """
+    chamadas = []
+
+    def create(**kwargs):
+        chamadas.append(kwargs)
+        if len(chamadas) <= travadas:
+            raise APITimeoutError(request=httpx.Request("POST", "x"))
+        return SimpleNamespace(output_text='{"nota": 7}', usage=USO)
+
+    falso = SimpleNamespace(interactions=SimpleNamespace(create=create))
+    monkeypatch.setattr(cliente, "_cliente", lambda: falso)
+    monkeypatch.setenv("LLM_MODELO", "modelo-teste")
+    return chamadas
+
+
+def gerar_com_timeout(db):
+    """gerar com timeout por tentativa, como a etapa de gatilhos.
+
+    Returns:
+        saida validada.
+    """
+    return cliente.gerar(
+        db, tarefa="gatilhos", schema=Saida, entrada="e", instrucao="i", timeout=8
+    )
+
+
+def test_timeout_tenta_de_novo_quando_ha_limite(monkeypatch):
+    """a travada do provedor vira nova tentativa, que costuma voltar rapido."""
+    chamadas = provedor_que_trava(monkeypatch, travadas=1)
+    db = BancoFalso()
+    assert gerar_com_timeout(db).nota == 7  # noqa: PLR2004
+    assert [c["timeout"] for c in chamadas] == [8, 8]
+    assert len(db) == 1  # so a chamada que respondeu tem tokens
+
+
+def test_timeout_em_todas_as_tentativas_e_provedor_indisponivel(monkeypatch):
+    """estourou sempre: a rota mostra paciente_indisponivel, nao saida invalida."""
+    provedor_que_trava(monkeypatch, travadas=cliente.TENTATIVAS)
+    with pytest.raises(cliente.LLMIndisponivelError):
+        gerar_com_timeout(BancoFalso())
+
+
+def test_timeout_sem_limite_nao_tenta_de_novo(monkeypatch):
+    """sem timeout pedido, vale o padrao do sdk e a falha sai na hora."""
+    chamadas = provedor_que_trava(monkeypatch, travadas=1)
+    with pytest.raises(cliente.LLMIndisponivelError):
+        gerar(BancoFalso())
+    assert len(chamadas) == 1
+    assert "timeout" not in chamadas[0]
