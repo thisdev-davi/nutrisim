@@ -39,6 +39,8 @@ class Sessao(Base):
     plano: Mapped[dict | None] = mapped_column(JSONB)
     # Cenarios ja gerados: guardados para nao chamar o llm de novo
     cenarios: Mapped[dict | None] = mapped_column(JSONB)
+    # Avaliacao da rubrica (NS-051); preenchida = sessao concluida
+    avaliacao: Mapped[dict | None] = mapped_column(JSONB)
     # motivo do encaminhamento; preenchido = o estudante nao montou plano
     encaminhamento: Mapped[str | None] = mapped_column(Text)
     criada_em: Mapped[datetime] = mapped_column(
