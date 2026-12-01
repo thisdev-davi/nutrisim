@@ -1,12 +1,14 @@
+import logging
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from loguru import logger
 from starlette.exceptions import HTTPException
 
 from app.schemas.api import Erro, RespostaErro
+
+logger = logging.getLogger(__name__)
 
 
 class ApiError(Exception):
@@ -73,6 +75,6 @@ def registrar_erros(app: FastAPI) -> None:
         try:
             return await seguir(request)
         except Exception:
-            logger.exception("erro inesperado em {}", request.url.path)
+            logger.exception("erro inesperado em %s", request.url.path)
             mensagem = "erro inesperado, tente de novo"
             return _resposta(500, Erro(codigo="erro_interno", mensagem=mensagem))

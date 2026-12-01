@@ -1,7 +1,7 @@
 # cliente do llm (NS-018): saida estruturada validada e tokens registrados
 import os
 from functools import cache
-from typing import TypeVar
+from typing import Any, TypeVar
 from uuid import UUID
 
 from google import genai
@@ -19,6 +19,9 @@ from sqlalchemy.orm import Session
 from app.db.modelos import ChamadaLLM
 
 TENTATIVAS = 3
+# 4xx fica de fora de proposito: e bug nosso, nao sobrecarga; o timeout
+# (APITimeoutError) e um APIConnectionError
+ERROS_PASSAGEIROS = (InternalServerError, RateLimitError, APIConnectionError)
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -29,6 +32,33 @@ class SaidaInvalidaError(Exception):
 
 class LLMIndisponivelError(Exception):
     """o provedor falhou (sobrecarga, fora do ar, conexao); vale tentar depois."""
+
+
+def registrar_uso(  # noqa: PLR0913
+    db: Session,
+    resposta: Any,  # noqa: ANN401
+    *,
+    tarefa: str,
+    modelo: str,
+    tentativa: int,
+    sessao_id: UUID | None,
+) -> None:
+    """guarda os tokens de uma chamada em chamadas_llm (o commit e de quem chama)."""
+    uso = resposta.usage  # vem None quando a saida e bloqueada
+    db.add(
+        ChamadaLLM(
+            sessao_id=sessao_id,
+            tarefa=tarefa,
+            modelo=modelo,
+            tentativa=tentativa,
+            tokens_entrada=getattr(uso, "total_input_tokens", None) or 0,
+            # o gemini cobra o raciocinio como saida
+            tokens_saida=sum(
+                getattr(uso, campo, None) or 0
+                for campo in ("total_output_tokens", "total_thought_tokens")
+            ),
+        )
+    )
 
 
 @cache
@@ -85,23 +115,15 @@ def gerar(  # noqa: PLR0913
                     "schema": schema.model_json_schema(),
                 },
             )
-        # 4xx fica de fora de proposito: e bug nosso, nao sobrecarga
-        except (InternalServerError, RateLimitError, APIConnectionError) as e:
+        except ERROS_PASSAGEIROS as e:
             raise LLMIndisponivelError(f"{tarefa}: provedor indisponivel") from e
-        uso = resposta.usage  # vem None quando a saida e bloqueada
-        db.add(
-            ChamadaLLM(
-                sessao_id=sessao_id,
-                tarefa=tarefa,
-                modelo=modelo,
-                tentativa=tentativa,
-                tokens_entrada=getattr(uso, "total_input_tokens", None) or 0,
-                # o gemini cobra o raciocinio como saida
-                tokens_saida=sum(
-                    getattr(uso, campo, None) or 0
-                    for campo in ("total_output_tokens", "total_thought_tokens")
-                ),
-            )
+        registrar_uso(
+            db,
+            resposta,
+            tarefa=tarefa,
+            modelo=modelo,
+            tentativa=tentativa,
+            sessao_id=sessao_id,
         )
         try:
             return schema.model_validate_json(resposta.output_text or "")

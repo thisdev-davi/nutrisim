@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.motor.composicao import Resultado
-from app.motor.energia import FAIXAS, Sexo
+from app.motor.energia import FAIXAS, Sexo, validar
 
 Tipo = Literal["RDA", "AI"]
 Classificacao = Literal["abaixo", "adequado", "acima"]
@@ -66,13 +66,11 @@ class Referencia:
 
     Attributes:
         valor: RDA ou AI por dia, na unidade da TACO.
-        tipo: "RDA" (ingestão recomendada) ou "AI" (ingestão adequada).
         ul: limite superior tolerável (UL), ou a CDRR no sódio; None quando
             não há limite definido.
     """
 
     valor: float
-    tipo: Tipo
     ul: float | None = None
 
 
@@ -98,10 +96,9 @@ class Adequacao:
 
 REFERENCIAS: dict[tuple[Sexo, str], dict[str, Referencia]] = {
     (sexo, faixa): {
-        nutriente: Referencia(
-            valores[indice_sexo][i], tipo, None if ul is None else ul[i]
-        )
-        for nutriente, (tipo, *valores, ul) in _TABELA.items()
+        # o tipo (RDA ou AI) fica na tabela so como fonte do valor
+        nutriente: Referencia(valores[indice_sexo][i], None if ul is None else ul[i])
+        for nutriente, (_tipo, *valores, ul) in _TABELA.items()
     }
     for indice_sexo, sexo in enumerate(("feminino", "masculino"))
     for i, faixa in enumerate(FAIXAS_ETARIAS)
@@ -115,14 +112,9 @@ def faixa_etaria(idade: int) -> str:
         idade: anos completos, dentro de FAIXAS["idade"].
 
     Returns:
-        uma das FAIXAS_ETARIAS.
-
-    Raises:
-        ValueError: idade fora de FAIXAS["idade"].
+        uma das FAIXAS_ETARIAS; idade fora da faixa gera ValueError.
     """
-    minimo, maximo = FAIXAS["idade"]
-    if not minimo <= idade <= maximo:
-        raise ValueError(f"idade={idade} fora da faixa {minimo} a {maximo}")
+    validar(FAIXAS, idade=idade)
     return next(
         faixa
         for faixa, limite in zip(FAIXAS_ETARIAS, _IDADE_MAXIMA, strict=True)

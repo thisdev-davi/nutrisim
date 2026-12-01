@@ -18,8 +18,9 @@ from app.motor.energia import Atividade, Sexo
 
 RHO_KCAL_KG = 0.75 * 9440 + 0.25 * 1816
 
-# faixas plausiveis; os limites sao aceitos
-FAIXAS = {"kcal_dia": (0, 10000), "semanas": (1, 12)}
+SEMANAS = 8
+# faixa plausivel; os limites sao aceitos
+FAIXAS = {"kcal_dia": (0, 10000)}
 
 AVISO = (
     "A projeção de peso é uma estimativa de um modelo simplificado (Hall et al., "
@@ -35,7 +36,6 @@ def projetar_peso(  # noqa: PLR0913, PLR0917  assinatura fixa do contrato
     altura_cm: float,
     atividade: Atividade,
     kcal_dia: float,
-    semanas: int = 8,
 ) -> list[float]:
     """peso no fim de cada semana, com o get ajustado ao peso da semana.
 
@@ -49,21 +49,17 @@ def projetar_peso(  # noqa: PLR0913, PLR0917  assinatura fixa do contrato
         altura_cm: altura em cm.
         atividade: nivel de atividade fisica da ficha.
         kcal_dia: consumo medio do cenario em kcal/dia.
-        semanas: quantas semanas projetar.
 
     Returns:
-        pesos da semana 0 (peso inicial) ate `semanas`; len == semanas + 1.
+        pesos da semana 0 (peso inicial) ate SEMANAS; len == SEMANAS + 1.
 
     Raises:
-        ValueError: kcal_dia ou semanas fora de FAIXAS, dados da ficha fora
+        ValueError: kcal_dia fora de FAIXAS, dados da ficha fora
             das faixas da energia ou peso projetado que sai delas.
     """
-    for nome, valor in {"kcal_dia": kcal_dia, "semanas": semanas}.items():
-        minimo, maximo = FAIXAS[nome]
-        if not minimo <= valor <= maximo:
-            raise ValueError(f"{nome}={valor} fora da faixa {minimo} a {maximo}")
+    energia.validar(FAIXAS, kcal_dia=kcal_dia)
     pesos = [peso_kg]
-    for i in range(semanas):
+    for i in range(SEMANAS):
         peso = pesos[-1]
         try:
             gasto = energia.get(sexo, idade, peso, altura_cm, atividade)

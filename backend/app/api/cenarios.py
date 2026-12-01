@@ -1,12 +1,15 @@
 # etapa 4: cenarios ideal e realista (NS-046)
+import logging
+
 from fastapi import APIRouter
-from loguru import logger
 
 from app.api.anamnese import Banco, SessaoAtual
 from app.api.erros import ApiError
 from app.llm.cenario import gerar_cenarios
 from app.llm.cliente import LLMIndisponivelError, SaidaInvalidaError
 from app.schemas.api import Cenarios, Etapa, RespostaErro
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     tags=["etapa 4: cenarios"],
@@ -43,7 +46,7 @@ def gerar(sessao: SessaoAtual, db: Banco) -> Cenarios:
         cenarios = gerar_cenarios(db, sessao)
     except Exception as e:
         db.commit()  # guarda os tokens gastos, ate num erro inesperado
-        logger.exception("cenario nao gerado na sessao {}", sessao.id)
+        logger.exception("cenario nao gerado na sessao %s", sessao.id)
         # ValueError: peso projetado fora das faixas do motor
         if isinstance(e, SaidaInvalidaError | LLMIndisponivelError | ValueError):
             raise ApiError(

@@ -1,6 +1,7 @@
 # etapa 2: conversa com o paciente simulado (NS-020)
 # a fala vai inteira num trecho so; a NS-070 quebra em varios
 import html
+import logging
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Annotated
@@ -8,7 +9,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from loguru import logger
 from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy.orm import Session
 
@@ -29,6 +29,8 @@ from app.schemas.api import (
     Trecho,
 )
 from app.schemas.ficha import FichaPaciente
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     tags=["etapa 2: anamnese"],
@@ -178,7 +180,7 @@ def enviar_mensagem(
     if ultima_pergunta and ultima_pergunta[0].texto == dados.texto:
         # copia antes do rollback, que expira os objetos
         texto, fala_id = sessao.mensagens[-1].texto, sessao.mensagens[-1].id
-        logger.info("reenvio reconhecido na sessao {}", sessao.id)
+        logger.info("reenvio reconhecido na sessao %s", sessao.id)
         db.rollback()  # solta o for update antes de abrir o stream
         yield ServerSentEvent(event="trecho", data=Trecho(texto=texto))
         yield ServerSentEvent(event="fim", data=Fim(mensagem_id=str(fala_id)))
@@ -195,7 +197,7 @@ def enviar_mensagem(
         return
     except Exception:
         # o stream ja abriu com 200: sem o evento, o front fica sem resposta
-        logger.exception("erro inesperado na sessao {}", sessao.id)
+        logger.exception("erro inesperado na sessao %s", sessao.id)
         erro = Erro(codigo="erro_interno", mensagem="erro inesperado, tente de novo")
         yield ServerSentEvent(event="erro", data=erro)
         return
