@@ -1,4 +1,4 @@
-# etapa 2: conversa com o paciente simulado (NS-020)
+# etapas 2 e 5: conversa com o paciente simulado (NS-020, NS-050)
 # a fala vai inteira num trecho so; a NS-070 quebra em varios
 import html
 import logging
@@ -18,6 +18,7 @@ from app.api.erros import ApiError
 from app.db import modelos
 from app.db.deps import obter_sessao
 from app.llm.cliente import LLMIndisponivelError, SaidaInvalidaError, gerar
+from app.llm.retorno import contexto_retorno
 from app.schemas.api import (
     Erro,
     Etapa,
@@ -33,7 +34,7 @@ from app.schemas.ficha import FichaPaciente
 logger = logging.getLogger(__name__)
 
 router = APIRouter(
-    tags=["etapa 2: anamnese"],
+    tags=["etapas 2 e 5: anamnese e retorno"],
     responses={
         404: {"model": RespostaErro},
         409: {"model": RespostaErro},
@@ -44,6 +45,9 @@ router = APIRouter(
 PROMPTS = Path(__file__).parents[1] / "llm" / "prompts"
 PROMPT = PROMPTS / "paciente-v2.md"
 PROMPT_GATILHOS = PROMPTS / "gatilhos-v1.md"
+PROMPT_RETORNO = PROMPTS / "retorno-v1.md"
+# etapas em que o estudante conversa com o paciente
+CONVERSAS = (Etapa.ANAMNESE, Etapa.RETORNO)
 
 Banco = Annotated[Session, Depends(obter_sessao)]
 
@@ -61,12 +65,14 @@ class Gatilhos(BaseModel):
     acionados: list[StrictInt]
 
 
-def responder(
+def responder(  # noqa: PLR0913  o retorno acrescenta um argumento
     db: Session,
     paciente: FichaPaciente,
     historico: list[modelos.Mensagem],
     pergunta: str,
     sessao_id: UUID | None = None,
+    *,
+    retorno: tuple[list[modelos.Mensagem], str] | None = None,
 ) -> str:
     """fala do paciente para a pergunta; o eval chama direto, sem a rota.
 
@@ -77,9 +83,11 @@ def responder(
     Args:
         db: sessao do banco, para o registro de tokens.
         paciente: o que o paciente sabe sobre si.
-        historico: falas anteriores, em ordem.
+        historico: falas anteriores da etapa atual, em ordem.
         pergunta: pergunta nova do estudante.
         sessao_id: sessao do estudante, quando houver.
+        retorno: no retorno (NS-050), as falas da anamnese e o que o paciente
+            viveu desde ela (llm/retorno.py); None na anamnese.
 
     Returns:
         texto da fala.
@@ -92,6 +100,15 @@ def responder(
 
     conversa = [marcar(m.autor, m.texto) for m in historico]
     conversa.append(marcar("estudante", pergunta))
+    prompt, contexto = PROMPT.read_text(encoding="utf-8"), ""
+    if retorno is not None:
+        # a anamnese entra inteira: o paciente lembra dela, e uma omissao
+        # revelada la continua revelada no retorno
+        anamnese, desde = retorno
+        primeira = [marcar(m.autor, m.texto) for m in anamnese]
+        conversa = ["<primeira_consulta>", *primeira, "</primeira_consulta>", *conversa]
+        prompt = PROMPT_RETORNO.read_text(encoding="utf-8")
+        contexto = desde + "\n\n## Sua ficha\n"
     entrada = "\n".join(conversa)
     # a informacao omitida fica fora ate o gatilho: uma injecao na pergunta
     # nao tem o que tirar do prompt (pi-09)
@@ -108,10 +125,10 @@ def responder(
     ficha = paciente.model_copy(update={"omissoes": omissoes})
     return gerar(
         db,
-        tarefa="paciente",
+        tarefa="paciente" if retorno is None else "retorno",
         schema=Fala,
         entrada=entrada,
-        instrucao=PROMPT.read_text(encoding="utf-8") + ficha.model_dump_json(indent=2),
+        instrucao=prompt + contexto + ficha.model_dump_json(indent=2),
         sessao_id=sessao_id,
     ).texto
 
@@ -143,6 +160,25 @@ def buscar_sessao(sessao_id: str, db: Banco, usuario: UsuarioAtual) -> modelos.S
 SessaoAtual = Annotated[modelos.Sessao, Depends(buscar_sessao)]
 
 
+def sessao_em_conversa(sessao: SessaoAtual) -> modelos.Sessao:
+    """roda antes da rota, entao o 409 sai antes do stream abrir.
+
+    Args:
+        sessao: sessao da url.
+
+    Returns:
+        sessao na anamnese ou no retorno.
+
+    Raises:
+        ApiError: a etapa atual nao tem conversa com o paciente.
+    """
+    if sessao.etapa not in CONVERSAS:
+        raise ApiError(
+            409, "etapa_invalida", "a sessao nao esta na anamnese nem no retorno"
+        )
+    return sessao
+
+
 @router.get("/sessoes/{sessao_id}")
 def ler_sessao(sessao: SessaoAtual) -> Sessao:
     """estado e historico, para retomar depois de recarregar a pagina.
@@ -158,12 +194,18 @@ def ler_sessao(sessao: SessaoAtual) -> Sessao:
 
 @router.post("/sessoes/{sessao_id}/mensagens", response_class=EventSourceResponse)
 def enviar_mensagem(
-    sessao: SessaoAtual, dados: NovaMensagem, db: Banco
+    sessao: Annotated[modelos.Sessao, Depends(sessao_em_conversa)],
+    dados: NovaMensagem,
+    db: Banco,
 ) -> Iterable[ServerSentEvent]:
     """resposta do paciente em sse: "trecho", depois "fim" (ou "erro").
 
+    Na anamnese, o paciente da ficha; no retorno (NS-050), o mesmo paciente
+    contando como foram as semanas, pelo cenario realista ou pelo
+    encaminhamento. Cada fala fica gravada com a etapa em que foi dita.
+
     Args:
-        sessao: sessao da url.
+        sessao: sessao da url, na anamnese ou no retorno.
         dados: pergunta do estudante.
         db: sessao do banco.
 
@@ -173,20 +215,26 @@ def enviar_mensagem(
     paciente = FichaPaciente.model_validate(sessao.ficha["paciente"])
     # trava a sessao ate o commit: o turno seguinte espera e ve este no historico
     db.refresh(sessao, with_for_update=True)
+    etapa = sessao.etapa
+    falas = [m for m in sessao.mensagens if m.etapa == etapa]
     # reenvio da ultima pergunta (conexao caiu) devolve a fala ja salva.
     # ponytail: repetir a mesma pergunta de proposito tambem cai aqui; chave de
     # idempotencia no post se isso virar problema
-    ultima_pergunta = sessao.mensagens[-2:-1]  # o historico vem em pares
+    ultima_pergunta = falas[-2:-1]  # o historico vem em pares
     if ultima_pergunta and ultima_pergunta[0].texto == dados.texto:
         # copia antes do rollback, que expira os objetos
-        texto, fala_id = sessao.mensagens[-1].texto, sessao.mensagens[-1].id
+        texto, fala_id = falas[-1].texto, falas[-1].id
         logger.info("reenvio reconhecido na sessao %s", sessao.id)
         db.rollback()  # solta o for update antes de abrir o stream
         yield ServerSentEvent(event="trecho", data=Trecho(texto=texto))
         yield ServerSentEvent(event="fim", data=Fim(mensagem_id=str(fala_id)))
         return
     try:
-        texto = responder(db, paciente, sessao.mensagens, dados.texto, sessao.id)
+        retorno = None
+        if etapa == Etapa.RETORNO:
+            anamnese = [m for m in sessao.mensagens if m.etapa == Etapa.ANAMNESE]
+            retorno = (anamnese, contexto_retorno(sessao))
+        texto = responder(db, paciente, falas, dados.texto, sessao.id, retorno=retorno)
     except (SaidaInvalidaError, LLMIndisponivelError):
         db.commit()  # guarda os tokens; a pergunta nao entra, o front reenvia
         erro = Erro(
@@ -201,8 +249,9 @@ def enviar_mensagem(
         erro = Erro(codigo="erro_interno", mensagem="erro inesperado, tente de novo")
         yield ServerSentEvent(event="erro", data=erro)
         return
-    fala = modelos.Mensagem(autor="paciente", texto=texto)
-    sessao.mensagens += [modelos.Mensagem(autor="estudante", texto=dados.texto), fala]
+    pergunta = modelos.Mensagem(etapa=etapa, autor="estudante", texto=dados.texto)
+    fala = modelos.Mensagem(etapa=etapa, autor="paciente", texto=texto)
+    sessao.mensagens += [pergunta, fala]
     db.commit()
     yield ServerSentEvent(event="trecho", data=Trecho(texto=texto))
     yield ServerSentEvent(event="fim", data=Fim(mensagem_id=str(fala.id)))

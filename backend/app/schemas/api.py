@@ -56,9 +56,11 @@ class Paciente(BaseModel):
 
 
 class Mensagem(BaseModel):
-    """uma fala da anamnese."""
+    """uma fala da anamnese ou do retorno."""
 
     id: str
+    # a tela de retorno (NS-052) mostra so as falas do retorno
+    etapa: Literal[Etapa.ANAMNESE, Etapa.RETORNO]
     autor: Literal["estudante", "paciente"]
     texto: str
     criada_em: datetime

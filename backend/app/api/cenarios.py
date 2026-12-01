@@ -7,7 +7,7 @@ from app.api.anamnese import Banco, SessaoAtual
 from app.api.erros import ApiError
 from app.llm.cenario import gerar_cenarios
 from app.llm.cliente import LLMIndisponivelError, SaidaInvalidaError
-from app.schemas.api import Cenarios, Etapa, RespostaErro
+from app.schemas.api import Cenarios, Etapa, EtapaAtual, RespostaErro
 
 logger = logging.getLogger(__name__)
 
@@ -62,3 +62,29 @@ def gerar(sessao: SessaoAtual, db: Banco) -> Cenarios:
         sessao.cenarios = cenarios.model_dump(mode="json")
     db.commit()
     return Cenarios.model_validate(sessao.cenarios)
+
+
+@router.post("/sessoes/{sessao_id}/cenarios/encerrar")
+def encerrar(sessao: SessaoAtual, db: Banco) -> EtapaAtual:
+    """fecha os cenarios e libera a consulta de retorno (NS-050).
+
+    Args:
+        sessao: sessao da url.
+        db: sessao do banco.
+
+    Returns:
+        nova etapa da sessao.
+
+    Raises:
+        ApiError: fora da etapa de cenarios ou antes de gerar os cenarios,
+            que o paciente do retorno precisa para relatar as dificuldades.
+    """
+    if sessao.etapa != Etapa.CENARIOS:
+        raise ApiError(409, "etapa_invalida", "a sessao nao esta na etapa de cenarios")
+    if sessao.cenarios is None:
+        raise ApiError(
+            404, "cenario_nao_encontrado", "os cenarios ainda nao foram gerados"
+        )
+    sessao.etapa = Etapa.RETORNO
+    db.commit()
+    return EtapaAtual(etapa=Etapa.RETORNO)
