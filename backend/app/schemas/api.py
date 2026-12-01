@@ -23,6 +23,8 @@ class Etapa(StrEnum):
     CENARIOS = "cenarios"
     # etapa 5 (NS-050); o encaminhamento pula direto para ca (NS-071)
     RETORNO = "retorno"
+    # sessao concluida: a rubrica ja avaliou e a nota esta gravada (NS-051)
+    FEEDBACK = "feedback"
 
 
 class Perfil(BaseModel):
@@ -283,3 +285,48 @@ class Cenarios(BaseModel):
     ideal: Cenario
     realista: CenarioRealista
     aviso: str = Field(description="limitacao da projecao, sempre visivel")
+
+
+# etapa 5: feedback por rubrica (NS-051)
+class NivelRubrica(StrEnum):
+    """niveis de cada criterio, de content/rubricas/."""
+
+    INSUFICIENTE = "insuficiente"
+    PARCIAL = "parcial"
+    ADEQUADO = "adequado"
+    EXCELENTE = "excelente"
+
+
+class CriterioAvaliado(BaseModel):
+    """nota de um criterio; os pontos saem do peso e do nivel, no backend."""
+
+    criterio: int
+    nome: str
+    peso: float
+    nivel: NivelRubrica
+    pontos: float
+    justificativa: str
+
+
+class InformacaoOculta(BaseModel):
+    """informacao que o paciente so revela diante da pergunta certa."""
+
+    informacao: str
+    # trecho da conversa em que o paciente revelou; vazio se nao revelou
+    trecho: str | None = None
+
+
+class Avaliacao(BaseModel):
+    """feedback da consulta, guardado na sessao quando ela termina."""
+
+    nota: float = Field(ge=0, le=100)
+    # None quando o caso nao tinha informacao oculta (indicador do Quadro 4)
+    descobertas_pct: float | None = Field(ge=0, le=100)
+    conduta_esperada: Literal["plano", "encaminhamento"]
+    conduta_escolhida: Literal["plano", "encaminhamento"]
+    criterios: list[CriterioAvaliado]
+    pontos_fortes: list[str]
+    lacunas: list[str]
+    descobertas: list[InformacaoOculta]
+    nao_descobertas: list[InformacaoOculta]
+    versao_prompt: str

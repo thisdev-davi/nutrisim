@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import alimentos, anamnese, auth, caso, cenarios, plano
+from app.api import alimentos, anamnese, auth, caso, cenarios, feedback, plano
 from app.api.erros import registrar_erros
 from app.schemas.api import RespostaErro
 from app.seguranca import segredo
@@ -44,6 +44,7 @@ for rotas in (
     anamnese.router,
     plano.router,
     cenarios.router,
+    feedback.router,
 ):
     app.include_router(
         rotas,

@@ -28,7 +28,7 @@ A documentação interativa da API (OpenAPI) fica em `http://localhost:8000/docs
 
 ## Contrato da API
 
-O contrato com o frontend é o OpenAPI gerado pelo código (`/docs`). As rotas ficam sob `/api`. O `POST /api/sessoes` gera o caso com o LLM e salva a sessão no banco (NS-019). O paciente responde com o LLM (prompt em `app/llm/prompts/paciente-v2.md`) e cada pergunta e resposta fica na tabela `mensagens` (NS-020). Antes da resposta, uma chamada com `gatilhos-v1.md` decide quais omissões a conversa já acionou, e só essas entram no prompt do paciente (NS-073). No cenário realista (NS-046), o LLM (prompt em `app/llm/prompts/cenario-v1.md`) estima só a adesão por refeição e as trocas, escolhendo os substitutos pela ferramenta de busca na TACO; composição, adequação e peso saem do motor. Na consulta de retorno (NS-050), o mesmo paciente responde pela mesma rota de mensagens com o prompt `retorno-v1.md`, que recebe a anamnese e, em palavras e sem números, a adesão e as trocas do cenário realista (ou o motivo do encaminhamento); cada fala é gravada com a etapa em que foi dita (`anamnese` ou `retorno`).
+O contrato com o frontend é o OpenAPI gerado pelo código (`/docs`). As rotas ficam sob `/api`. O `POST /api/sessoes` gera o caso com o LLM e salva a sessão no banco (NS-019). O paciente responde com o LLM (prompt em `app/llm/prompts/paciente-v2.md`) e cada pergunta e resposta fica na tabela `mensagens` (NS-020). Antes da resposta, uma chamada com `gatilhos-v1.md` decide quais omissões a conversa já acionou, e só essas entram no prompt do paciente (NS-073). No cenário realista (NS-046), o LLM (prompt em `app/llm/prompts/cenario-v1.md`) estima só a adesão por refeição e as trocas, escolhendo os substitutos pela ferramenta de busca na TACO; composição, adequação e peso saem do motor. Na consulta de retorno (NS-050), o mesmo paciente responde pela mesma rota de mensagens com o prompt `retorno-v1.md`, que recebe a anamnese e, em palavras e sem números, a adesão e as trocas do cenário realista (ou o motivo do encaminhamento); cada fala é gravada com a etapa em que foi dita (`anamnese` ou `retorno`). Ao encerrar o retorno (NS-051), um prompt separado (`avaliacao-v1.md`), o único que vê o gabarito da ficha, corrige a consulta pela rubrica de `content/`, filtrada pelo perfil do caso. O LLM escolhe só o nível de cada critério; pontos, nota e o percentual de informações descobertas saem do backend, e a sessão passa para a etapa `feedback`.
 
 | Rota | Etapa | O que faz |
 |---|---|---|
@@ -43,6 +43,8 @@ O contrato com o frontend é o OpenAPI gerado pelo código (`/docs`). As rotas f
 | `POST /api/sessoes/{id}/anamnese/encerrar` | 2 | encerra a anamnese e vai para o plano |
 | `POST /api/sessoes/{id}/cenarios` | 4 | gera os cenários ideal e realista na primeira chamada e devolve os salvos nas seguintes (NS-046) |
 | `POST /api/sessoes/{id}/cenarios/encerrar` | 4 | encerra os cenários e vai para o retorno (NS-050) |
+| `POST /api/sessoes/{id}/retorno/encerrar` | 5 | encerra o retorno, avalia pela rubrica e conclui a sessão (NS-051) |
+| `GET /api/sessoes/{id}/feedback` | 5 | feedback salvo da sessão concluída (NS-051) |
 | `GET /api/alimentos?nome={termo}` | NS-013 | busca até 50 alimentos por nome, ignorando maiúsculas e acentos |
 
 - **Streaming (SSE):** vários eventos `trecho` (`{"texto"}`), depois `fim` (`{"mensagem_id"}`) ou `erro` (`{"codigo", "mensagem"}`).
