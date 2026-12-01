@@ -165,8 +165,8 @@ def _eventos(tarefa: str, **kwargs: Any) -> Iterator[Any]:  # noqa: ANN401
         # o with fecha a conexao se o estudante sair no meio
         with _cliente().interactions.create(
             stream=True, store=False, timeout=TIMEOUT_STREAM, **kwargs
-        ) as e:
-            yield from e
+        ) as eventos:
+            yield from eventos
     except ERROS_PASSAGEIROS as e:
         raise LLMIndisponivelError(f"{tarefa}: provedor indisponivel") from e
 
