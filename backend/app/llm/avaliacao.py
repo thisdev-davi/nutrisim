@@ -119,6 +119,15 @@ def _conduta(db: Session, sessao: modelos.Sessao, ficha: Ficha) -> tuple[str, st
     )
 
 
+def _citado(trecho: str, falas: list[str]) -> str | None:
+    """trecho, se ele estiver numa fala do paciente; None se nao.
+
+    Returns:
+        trecho conferido ou None.
+    """
+    return trecho if trecho and any(trecho in f for f in falas) else None
+
+
 def _nivel_omissoes(achadas: int, total: int) -> NivelRubrica:
     """criterio 4 da rubrica: nenhuma, menos da metade, metade ou mais, todas.
 
@@ -262,10 +271,14 @@ def avaliar(db: Session, sessao: modelos.Sessao) -> Avaliacao:
     for c in avaliados:
         c.pontos = round(c.pontos, 2)  # arredonda so depois da soma
     achados = {a.indice: a for a in saida.descobertas}
+    # so cita o trecho que o paciente disse de fato: o llm pode parafrasear
+    falas = [m.texto for m in sessao.mensagens if m.autor == "paciente"]
     ocultas = [
         (
             achados[i].descoberta,
-            InformacaoOculta(informacao=o.informacao, trecho=achados[i].trecho or None),
+            InformacaoOculta(
+                informacao=o.informacao, trecho=_citado(achados[i].trecho, falas)
+            ),
         )
         for i, o in enumerate(omissoes)
     ]

@@ -216,6 +216,12 @@ def enviar_mensagem(
     # trava a sessao ate o commit: o turno seguinte espera e ve este no historico
     db.refresh(sessao, with_for_update=True)
     etapa = sessao.etapa
+    # a etapa pode ter mudado enquanto esperava o lock (encerrar concorrente)
+    if etapa not in CONVERSAS:
+        db.rollback()
+        erro = Erro(codigo="etapa_invalida", mensagem="a conversa ja foi encerrada")
+        yield ServerSentEvent(event="erro", data=erro)
+        return
     falas = [m for m in sessao.mensagens if m.etapa == etapa]
     # reenvio da ultima pergunta (conexao caiu) devolve a fala ja salva.
     # ponytail: repetir a mesma pergunta de proposito tambem cai aqui; chave de

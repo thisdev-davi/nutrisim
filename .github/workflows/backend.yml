@@ -5,8 +5,9 @@ on: # Condicao para executar
     branches:
       - main
       - desenvolvimento
-    paths: # so roda (e publica) quando o backend muda
+    paths: # so roda (e publica) quando o backend muda; content/ e lido em runtime
       - 'backend/**'
+      - 'content/**'
       - '.github/workflows/backend.yml'
   pull_request:
     branches:

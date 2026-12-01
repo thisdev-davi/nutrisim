@@ -339,3 +339,13 @@ def test_content_de_cada_perfil_soma_cem_pontos(perfil):
     pastas = [a.pasta for a in arquivos]
     assert pastas.count("rubricas") == 2  # noqa: PLR2004
     assert "geral" in {a.nome for a in arquivos if a.pasta == "roteiros"}
+
+
+def test_trecho_que_o_paciente_nao_disse_nao_e_citado(monkeypatch, banco, usuario):
+    """o trecho inventado pelo llm some; a descoberta continua contando."""
+    inventado = json.loads(saida(NIVEIS_PLANO))
+    inventado["descobertas"][0]["trecho"] = "Uso cubo em tudo."
+    provedor_falso(monkeypatch, [json.dumps(inventado)])
+
+    corpo = encerrar(nova_sessao(banco, usuario)).json()
+    assert [o["trecho"] for o in corpo["descobertas"]] == [None, FALA_CERVEJA]
