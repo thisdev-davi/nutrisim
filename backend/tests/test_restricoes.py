@@ -133,3 +133,42 @@ def test_orcamento_diario_e_o_mensal_por_30():
     assert verificar_restricoes(ficha, _plano(custo=30)) == []
     [v] = verificar_restricoes(ficha, _plano(custo=30.5))
     assert (v.tipo, v.refeicao, v.alimento_id) == ("orcamento", None, None)
+
+
+def test_valor_no_limite_nao_viola():
+    """sodio, fibras, proteina e orcamento: o proprio limite ainda cumpre (NS-055)."""
+    ficha = _ficha(
+        peso=80,
+        orcamento=900,  # R$ 30/dia
+        sodio_max_mg=2000,
+        fibras_min_g_por_1000kcal=14,
+        proteina_g_kg_min=1.2,
+        proteina_g_kg_max=1.5,
+    )
+    # 28 g em 2000 kcal = 14 g/1000 kcal; 96 g e 120 g = 1,2 e 1,5 g/kg
+    for proteina in (96, 120):
+        plano = _plano(sodio=2000, fibra_alimentar=28, proteina=proteina, custo=30)
+        assert verificar_restricoes(ficha, plano) == []
+
+
+def test_gordura_saturada_logo_abaixo_do_limite_nao_viola():
+    """menos de 10% do VET cumpre; so o limite em diante viola."""
+    # 19,9 g x 9 / 1800 kcal = 9,95%
+    plano = _plano(gordura_saturada=19.9, kcal=1800)
+    assert verificar_restricoes(_ficha(gordura_saturada_max_pct_vet=10), plano) == []
+
+
+def test_plano_vazio_nao_quebra_e_so_acusa_a_proteina():
+    """0 kcal: sem razao por VET (fibras, saturada); proteina zero fica abaixo."""
+    ficha = _ficha(
+        sodio_max_mg=2000,
+        fibras_min_g_por_1000kcal=14,
+        gordura_saturada_max_pct_vet=10,
+        proteina_g_kg_min=1.2,
+        alimentos_evitados=["doces"],
+    )
+    vazio = dict.fromkeys(
+        ("kcal", "proteina", "fibra_alimentar", "sodio", "gordura_saturada"), 0
+    )
+    plano = _plano(_refeicao("almoco"), custo=0, **vazio)
+    assert [v.tipo for v in verificar_restricoes(ficha, plano)] == ["proteina"]
