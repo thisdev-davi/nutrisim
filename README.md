@@ -112,6 +112,7 @@ As justificativas estão em [`docs/decisoes.md`](docs/decisoes.md).
 | [Governança de IA](docs/governanca.md) | privacidade e LGPD, segurança, ética e viés, custo e sustentabilidade |
 | [Limitações](docs/limitacoes.md) | o que o sistema não faz, o que faz com ressalvas e o que não foi medido |
 | [Eval](evals/README.md) | fichas, ataques, juiz, métricas e resultados já medidos |
+| [Sessões com estudantes](docs/sessoes/termo-de-consentimento.md) | termo de consentimento, [questionários](docs/sessoes/questionarios.md) antes e depois do uso e [como montar os formulários](docs/sessoes/formularios.md) (NS-062 e NS-063) |
 | [Design](DESIGN.md) | identidade visual (cores, fontes, tamanhos) e especificação dos componentes |
 | [Sprints](docs/sprints.md) | calendário, metas e critérios de saída de cada sprint |
 | [Quadro de tarefas](docs/kanban.md) | todos os cards, prontos para o GitHub Projects |
