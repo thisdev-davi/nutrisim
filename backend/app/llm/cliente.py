@@ -88,8 +88,10 @@ def _cliente() -> genai.Client:
     return genai.Client(http_options=types.HttpOptions(retry_options=retentativa))
 
 
-# chamadas com prazo rodam aqui; a que estoura segue sozinha e e descartada
-_PRAZOS = ThreadPoolExecutor(max_workers=8)
+# chamadas com prazo rodam aqui; a que estoura segue sozinha e e descartada.
+# as threads so esperam a rede: com poucas, os descartados presos no gemini
+# enchem o pool e o pedido novo estoura o prazo ainda na fila
+_PRAZOS = ThreadPoolExecutor(max_workers=32)
 
 
 def _no_prazo(timeout: float | None, **pedido: Any) -> Any:  # noqa: ANN401
@@ -99,16 +101,23 @@ def _no_prazo(timeout: float | None, **pedido: Any) -> Any:  # noqa: ANN401
     enquanto trava, entao ele nunca estoura. So a rede vai para a thread; o
     banco fica com quem chama.
 
-    Passou do prazo, sai TimeoutError; a chamada continua e e ignorada.
-
     Returns:
         resposta do sdk.
+
+    Raises:
+        TimeoutError: passou do prazo; a chamada que ja comecou segue e e
+            ignorada, a que ainda estava na fila e cancelada.
     """
     if timeout is None:
         return _cliente().interactions.create(**pedido)
     # ponytail: a chamada descartada ocupa um worker ate o gemini responder e
     # os tokens dela nao sao registrados
-    return _PRAZOS.submit(_cliente().interactions.create, **pedido).result(timeout)
+    futuro = _PRAZOS.submit(_cliente().interactions.create, **pedido)
+    try:
+        return futuro.result(timeout)
+    except TimeoutError:
+        futuro.cancel()  # ainda na fila: sai dela sem chamar o provedor
+        raise
 
 
 def _chave(modelo: str, schema: type[BaseModel], instrucao: str, entrada: str) -> str:
@@ -270,7 +279,9 @@ def _abrir_no_prazo(tarefa: str, **pedido: Any) -> tuple[Any, list[Any]]:  # noq
         try:
             return futuro.result(PRAZO_PRIMEIRO_TEXTO)
         except TimeoutError:
-            futuro.add_done_callback(_fechar_se_abriu)
+            # na fila, sai sem abrir; ja rodando, fecha o stream quando abrir
+            if not futuro.cancel():
+                futuro.add_done_callback(_fechar_se_abriu)
         except ERROS_PASSAGEIROS as e:
             raise LLMIndisponivelError(f"{tarefa}: provedor indisponivel") from e
     raise LLMIndisponivelError(f"{tarefa}: sem texto em {TENTATIVAS} tentativas")

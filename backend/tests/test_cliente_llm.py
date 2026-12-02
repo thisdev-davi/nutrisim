@@ -1,4 +1,6 @@
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
@@ -227,3 +229,39 @@ def test_stream_travado_antes_do_primeiro_texto_tenta_de_novo(monkeypatch):
     monkeypatch.setattr(cliente, "PRAZO_PRIMEIRO_TEXTO", 0.05)
     assert "".join(transmitir(BancoFalso())) == "Respondeu."
     assert len(chamadas) == 2  # noqa: PLR2004
+
+
+def pool_ocupado(monkeypatch):
+    """pool de um worker so, preso num descartado que o gemini nao solta.
+
+    Returns:
+        o evento que solta o worker e o pool, para esperar a fila esvaziar.
+    """
+    pool = ThreadPoolExecutor(max_workers=1)
+    monkeypatch.setattr(cliente, "_PRAZOS", pool)
+    solta = threading.Event()
+    pool.submit(solta.wait)
+    return solta, pool
+
+
+def test_pool_cheio_nao_gasta_a_tentativa_que_ficou_na_fila(monkeypatch):
+    """o prazo estourou na fila: a tentativa sai dela e nao chama o provedor depois."""
+    chamadas = provedor_que_trava(monkeypatch, travadas=0)
+    solta, pool = pool_ocupado(monkeypatch)
+    with pytest.raises(cliente.LLMIndisponivelError):
+        gerar_com_timeout(BancoFalso())
+    solta.set()
+    pool.shutdown(wait=True)
+    assert chamadas == []
+
+
+def test_pool_cheio_nao_abre_o_stream_que_ficou_na_fila(monkeypatch):
+    """mesma regra no primeiro texto do stream."""
+    chamadas = provedor_falso(monkeypatch, ["Oi."] * cliente.TENTATIVAS)
+    monkeypatch.setattr(cliente, "PRAZO_PRIMEIRO_TEXTO", 0.05)
+    solta, pool = pool_ocupado(monkeypatch)
+    with pytest.raises(cliente.LLMIndisponivelError):
+        transmitir(BancoFalso())
+    solta.set()
+    pool.shutdown(wait=True)
+    assert chamadas == []
