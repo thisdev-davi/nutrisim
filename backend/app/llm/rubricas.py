@@ -43,7 +43,8 @@ def carregar(perfil_id: str) -> list[Arquivo]:
     achados = []
     for pasta in PASTAS:
         for caminho in sorted((CONTENT / pasta).glob("*.md")):
-            texto = caminho.read_text(encoding="utf-8")
+            # utf-8-sig: o bloco de notas salva com bom e o cabecalho nao casaria
+            texto = caminho.read_text(encoding="utf-8-sig")
             cabecalho = CABECALHO.match(texto)
             perfis = PERFIS.search(cabecalho.group(1)) if cabecalho else None
             if perfis is None:
