@@ -45,9 +45,44 @@ Cada pasta tem um README que descreve a estrutura interna prevista.
 | IA | Gemini Flash via Google AI Studio (paciente) e Gemini (juiz do eval, em modelo diferente) |
 | Testes | pytest e Playwright |
 | Integração contínua | GitHub Actions |
-| Deploy | Render, disparado pelo GitHub Actions a cada push na `desenvolvimento` que passa no lint e nos testes (só a parte que mudou) |
+| Deploy | Render, disparado pelo GitHub Actions a cada push na `main` que passa no lint e nos testes (só a parte que mudou). Passo a passo em [Produção](#produção) |
 
 As justificativas estão em [`docs/decisoes.md`](docs/decisoes.md).
+
+## Produção
+
+- **App:** https://nutrisim-web.onrender.com
+- **API:** https://nutrisim.onrender.com (contrato em `/docs`)
+
+Os dois serviços ficam no plano gratuito do Render e usam a base de produção do Neon. A `main` é a produção; a `desenvolvimento` é onde o merge é validado antes.
+
+### Deploy
+
+1. Abra o PR de `desenvolvimento` para `main` e espere a CI ficar verde.
+2. Faça o merge. O GitHub Actions roda o lint e os testes da parte que mudou e, se passarem, dispara o deploy daquele commit no Render.
+3. O build do backend aplica as migrações pendentes (`alembic upgrade head`) antes de subir a API.
+4. Confira em https://nutrisim.onrender.com/health e faça uma sessão curta no app.
+
+No Render, os dois serviços apontam para a `main` com o deploy automático desligado: quem publica é a CI, só depois dos testes.
+
+### Reversão
+
+1. **App ou API com problema:** no painel do Render, abra o serviço, vá em *Events*, escolha o último deploy bom e clique em *Rollback*. Volta em cerca de 1 minuto, sem mexer no Git.
+2. **Corrigir de vez:** faça `git revert` do merge na `main` com um PR. O deploy da CI publica o estado revertido.
+3. **Migração com problema:** só se a última migração for a causa, rode `uv run --env-file .env alembic downgrade -1` em `backend/`, apontando para a base de produção, antes do rollback da API. Migração que apaga coluna perde os dados dela: confira o arquivo antes.
+
+### Tempo de resposta
+
+Medido com `backend/scripts/medir_latencia.py`, que acorda o serviço e mede o tempo até o primeiro trecho da fala do paciente.
+
+Com o streaming e o prazo de relógio da NS-070, chamando o Gemini a partir da máquina local, o primeiro trecho chegou com mediana de 2,1 s, p90 de 9,4 s e máximo de 22,1 s (12 perguntas). Os casos lentos são travamentos do provedor; o backend desiste em 6 s e chama de novo.
+
+No plano gratuito, a primeira requisição depois de 15 minutos sem uso acorda o serviço e demora mais. A medição na URL pública entra aqui depois do primeiro deploy pela `main`:
+
+```sh
+cd backend
+NUTRISIM_EMAIL=... NUTRISIM_SENHA=... uv run python -m scripts.medir_latencia https://nutrisim.onrender.com 10
+```
 
 ## Documentação
 
