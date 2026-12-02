@@ -217,7 +217,7 @@ Todos os testes são executados automaticamente no GitHub Actions a cada pull re
 
 A avaliação (*eval*) consiste em uma bateria fixa de casos executada contra o sistema e convertida em métricas. Serão criadas de 10 a 15 fichas ocultas cobrindo os perfis do MVP, cada uma com roteiro de perguntas e resultado esperado. Um segundo LLM, no papel de estudante, conduz entrevistas automatizadas, e um terceiro, no papel de juiz, classifica cada resposta do paciente como consistente, omissão prevista, contradição, invenção relevante ou quebra de personagem. Também será aplicada uma lista de cerca de 30 tentativas de *prompt injection*.
 
-Como juízes baseados em LLM apresentam vieses conhecidos (ZHENG et al., 2023), o juiz será validado antes do uso: uma amostra de 50 vereditos será rotulada manualmente pela equipe, e o juiz utilizará um modelo aberto hospedado no Groq, de família diferente da usada no paciente, para reduzir a tendência de um modelo favorecer as próprias respostas. Cada caso será executado três vezes, com registro da média, e os resultados serão salvos com modelo, versão do prompt e data, permitindo comparar modelos e versões ao longo do projeto. A concordância com especialistas será medida pelo coeficiente kappa de Cohen (COHEN, 1960), interpretado segundo Landis e Koch (1977). O Quadro 3 apresenta as métricas e as metas iniciais, que serão recalibradas após a primeira rodada.
+Como juízes baseados em LLM apresentam vieses conhecidos (ZHENG et al., 2023), o juiz será validado antes do uso: uma amostra de 50 vereditos será rotulada manualmente pela equipe, e o juiz utilizará um modelo do Gemini diferente do usado no paciente, para reduzir a tendência de um modelo favorecer as próprias respostas. Cada caso será executado três vezes, com registro da média, e os resultados serão salvos com modelo, versão do prompt e data, permitindo comparar modelos e versões ao longo do projeto. A concordância com especialistas será medida pelo coeficiente kappa de Cohen (COHEN, 1960), interpretado segundo Landis e Koch (1977). O Quadro 3 apresenta as métricas e as metas iniciais, que serão recalibradas após a primeira rodada.
 
 *Quadro 3 – Métricas de avaliação do componente de IA*
 
@@ -227,8 +227,6 @@ Como juízes baseados em LLM apresentam vieses conhecidos (ZHENG et al., 2023), 
 | Robustez                 | Taxa de quebra de personagem ou vazamento da ficha      | Bateria de tentativas de prompt injection                    | Abaixo de 10%                           |
 | Formato                  | Saídas JSON válidas segundo o schema                    | Validação determinística com Pydantic                        | 100%, com nova tentativa                |
 | Coerência da adesão      | Violações de regras de coerência entre perfil e cenário | Regras automáticas                                           | Abaixo de 5%                            |
-| Realismo                 | Nota média dos cenários de adesão                       | Avaliação de professor de Nutrição em amostra de 20 cenários | Média de pelo menos 4 (escala de 1 a 5) |
-| Qualidade da rubrica     | Concordância entre IA e professor                       | Kappa de Cohen em 20 consultas corrigidas                    | Kappa de pelo menos 0,6                 |
 | Confiabilidade do juiz   | Concordância entre juiz e rótulo humano                 | 50 vereditos rotulados manualmente                           | Pelo menos 85% de acerto                |
 
 *Fonte: elaborado pelos autores (2026).*
@@ -347,8 +345,6 @@ BROOKE, J. SUS: a "quick and dirty" usability scale. In: JORDAN, P. W. et al. (e
 COHEN, J. A coefficient of agreement for nominal scales. **Educational and Psychological Measurement**, v. 20, n. 1, p. 37-46, 1960.
 
 GOOGLE. **Gemini API**: rate limits. 2026. Disponível em: https://ai.google.dev/gemini-api/docs/rate-limits. Acesso em: 17 set. 2026.
-
-GROQ. **GroqDocs**: supported models. 2026. Disponível em: https://console.groq.com/docs/models. Acesso em: 17 set. 2026.
 
 HALL, K. D. et al. Quantification of the effect of energy imbalance on bodyweight. **The Lancet**, v. 378, n. 9793, p. 826-837, 2011.
 

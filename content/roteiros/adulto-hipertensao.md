@@ -2,8 +2,6 @@
 tipo: roteiro
 perfis: [adulto-hipertensao]
 versao: 1
-revisado_por:
-revisado_em:
 ---
 
 # Roteiro: adulto com hipertensão

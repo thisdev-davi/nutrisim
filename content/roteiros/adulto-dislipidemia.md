@@ -2,8 +2,6 @@
 tipo: roteiro
 perfis: [adulto-dislipidemia]
 versao: 1
-revisado_por:
-revisado_em:
 ---
 
 # Roteiro: adulto com colesterol alto

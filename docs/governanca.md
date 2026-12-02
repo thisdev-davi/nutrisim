@@ -2,7 +2,7 @@
 
 Este documento descreve como o NutriSim trata os quatro eixos de IA responsável exigidos pelo edital do Projeto Integrador IV: privacidade e LGPD, segurança, ética e viés, e custo e sustentabilidade. Ele detalha a seção 4.7 do relatório da C1 com o que o sistema faz hoje, apontando onde isso está no código, e marca o que ainda falta.
 
-Card: NS-057. Responsável: Arthur Pomarolli.
+Card: NS-057, atualizado na NS-059 e na NS-066. Responsável: Arthur Pomarolli. As limitações do sistema estão reunidas em [`limitacoes.md`](limitacoes.md).
 
 **Resumo da arquitetura.** O LLM gera o caso, decide quais omissões a conversa já acionou (gatilhos), interpreta o paciente na anamnese e no retorno, estima a adesão do paciente ao plano nos cenários e corrige a consulta pela rubrica. Todo número fisiológico (gasto energético, composição do plano, projeção de peso) vem do motor determinístico em `backend/app/motor/`, nunca do LLM (ver ADR-001 em [`decisoes.md`](decisoes.md)). O provedor é o Gemini, no plano gratuito, com o modelo definido pela variável `LLM_MODELO`.
 
@@ -123,7 +123,7 @@ O eval tem uma bateria de ataques em [`evals/ataques/`](../evals/ataques/README.
 - São cinco perfis, de 18 a 80 anos, com quadros diferentes (hipertensão, diabetes tipo 2, colesterol alto, perda de apetite na velhice e emagrecimento) ([`content/perfis.md`](../content/perfis.md)).
 - A cada caso, o sistema sorteia gênero, renda (baixa, média ou alta) e rotina (horário comercial, turno noturno, trabalho braçal, home office, aposentadoria ou cuidado de familiar), para que os pacientes não sejam sempre a mesma pessoa (`backend/app/api/caso.py`, `SORTEIO`).
 - O orçamento da alimentação segue a renda sorteada, e o motor confere o custo do plano, para que o estudante pense em planos possíveis para quem tem pouco dinheiro.
-- **Cuidados contra estereótipo:** as omissões tratam de hábitos comuns (refrigerante no almoço, tempero pronto, pular refeições), sem associar hábito "errado" a renda, gênero ou profissão. A revisão dos perfis pelo professor de Nutrição está pendente (NS-016).
+- **Cuidados contra estereótipo:** as omissões tratam de hábitos comuns (refrigerante no almoço, tempero pronto, pular refeições), sem associar hábito "errado" a renda, gênero ou profissão.
 - **Um caso pede encaminhamento, não dieta.** No perfil de adulto jovem que quer emagrecer, há sinais de risco de transtorno alimentar, e a conduta correta é encaminhar para acompanhamento especializado, não prescrever dieta restritiva (ADR-006). O objetivo é ensinar que nem todo pedido de emagrecimento deve ser atendido com restrição.
 - **Fora do MVP:** perfis pediátricos, de gestantes e de atletas. O sistema não deve ser usado para treinar esses atendimentos.
 
@@ -146,7 +146,8 @@ O eval tem uma bateria de ataques em [`evals/ataques/`](../evals/ataques/README.
 | Gerar o caso | `caso` | 1 por consulta |
 | Anamnese | `gatilhos` e `paciente` | 2 por pergunta do estudante |
 | Cenários ideal e realista | `cenario` | 10,7 em média (cada busca na tabela TACO e cada nova tentativa contam como uma chamada) |
-| Retorno e rubrica (NS-050 e NS-051) | — | a medir na NS-064 |
+| Retorno | `gatilhos` e `retorno` | 2 por pergunta do estudante, como na anamnese |
+| Avaliação pela rubrica | `avaliacao` | 1 por consulta, mais uma nova chamada se a saída vier sem algum critério ou omissão |
 
 Uma consulta com 15 perguntas faz, portanto, cerca de **42 chamadas** até os cenários. Uma saída inválida gera nova tentativa, que também conta.
 
@@ -159,6 +160,8 @@ Os números abaixo vêm das rodadas do eval, que usam as mesmas funções do sis
 | Resposta do paciente, por chamada | cerca de 1.640 | cerca de 52 | rodada 1, 38 respostas em 5 fichas |
 | Conversa de 7 a 9 perguntas, só o paciente | 12.469 em média | 397 em média | rodada 1, 5 fichas |
 | Cenários de um plano | 19.072 em média | 711 em média | eval dos cenários de 19/11, 15 execuções (5 fichas × 3) |
+| Retorno, por chamada | cerca de 1.800 | cerca de 50 | 8 chamadas nas sessões de teste da equipe em 01/12 |
+| Avaliação pela rubrica, por chamada | cerca de 5.100 | cerca de 790 | 7 chamadas nas sessões de teste da equipe em 01/12 |
 
 A etapa de gatilhos entrou depois da rodada 1 e ainda não foi medida numa rodada completa. Como o histórico da conversa vai inteiro em cada chamada, o custo de cada pergunta cresce ao longo da consulta. **Estimativa:** uma consulta de 15 perguntas, com gatilhos, paciente, caso e cenários, fica na ordem de **60 mil tokens de entrada**, o que confirma as "dezenas de milhares" previstas na C1. A NS-064 vai substituir essa estimativa pelo valor medido. A equipe vê os tokens de cada sessão, e a média das concluídas, com `uv run --env-file .env python -m scripts.tokens_por_sessao`, que lê a tabela `chamadas_llm` e mostra só números (NS-059). Os tokens de gerar o caso entram na conta da sessão.
 
@@ -183,7 +186,7 @@ Adotadas na NS-059:
 - **Limite de requisições por usuário** (seção 2.4): protege a cota única de uma conta que repete pedidos sem parar.
 - **Cache de respostas.** A etapa de gatilhos reaproveita a saída quando a mesma conversa chega de novo, o que acontece quando o paciente falha e o estudante reenvia a pergunta: a repetição não gasta uma chamada à toa. Só entram no cache saídas já validadas, por 1 hora, em memória. Não há cache onde repetir seria errado: o caso (cada estudante recebe um paciente diferente), a fala do paciente e a avaliação, que já ficam gravados na sessão. O eval não usa o cache, para cada rodada medir de novo.
 - **Tokens por sessão** visíveis para a equipe, em `scripts/tokens_por_sessao.py` (seção 4.2).
-- **Modelo menor nas tarefas simples.** A etapa de gatilhos só decide quais temas da ficha a pergunta tocou, então roda no modelo menor. Em 01/12/2026, o `gemini-3.1-flash-lite` acertou **63 de 63** chamadas (100%) nas perguntas rotuladas das cinco fichas do eval (`revelar` e `omitir`, 3 execuções cada), gastando em média 349 tokens de entrada por chamada. O `gemini-3.8-flash`, o modelo maior, ficou sem medição: o provedor respondeu `503` (alta demanda) a quase todas as chamadas, e a equipe decidiu seguir com o flash-lite, que já era o modelo do produto. A variável `LLM_MODELO_SIMPLES` mantém a opção de dar a esta etapa um modelo diferente do `LLM_MODELO` sem mudar código, e `python -m app.eval.gatilhos --modelos A B` repete a comparação. A medição cobre perguntas isoladas, sem histórico; a rodada final (NS-064) mede a etapa dentro das conversas completas.
+- **Modelo das tarefas simples.** A etapa de gatilhos só decide quais temas da ficha a pergunta tocou, e roda no `gemini-3.1-flash-lite`, o mesmo modelo do produto. Em 01/12/2026 ela acertou **63 de 63** chamadas (100%) nas perguntas rotuladas das cinco fichas do eval (`revelar` e `omitir`, 3 execuções cada), gastando em média 349 tokens de entrada por chamada. Foi medido só esse modelo, sem comparação com outro. O comando `python -m app.eval.gatilhos --modelos <modelo>` repete a medição. Ela cobre perguntas isoladas, sem histórico; a rodada final (NS-064) mede a etapa dentro das conversas completas.
 
 **Sustentabilidade.** Usar modelos pequenos, limitar tentativas e rodar o eval só quando o prompt muda reduz o consumo de energia e de cota. Cada rodada do eval é registrada com o uso de tokens, para que a equipe veja o custo antes de rodar de novo.
 

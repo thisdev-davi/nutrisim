@@ -22,10 +22,9 @@ A documentação interativa da API (OpenAPI) fica em `http://localhost:8000/docs
 | `DATABASE_URL` | conexão do PostgreSQL (string do Neon, `postgresql://...?sslmode=require`) | – |
 | `JWT_SECRET` | chave que assina os tokens de acesso, com 32 bytes ou mais (a API não sobe sem ela); gere com `openssl rand -hex 32` e use valores diferentes em dev e prod | – |
 | `GEMINI_API_KEY` | chave da API do Gemini ([Google AI Studio](https://aistudio.google.com/apikey)) | – |
-| `LLM_MODELO` | modelo do Gemini usado pelo produto (por exemplo, `gemini-3.8-flash`); nunca fixado no código | – |
+| `LLM_MODELO` | modelo do Gemini usado pelo produto (por exemplo, `gemini-3.1-flash-lite`); nunca fixado no código | – |
 | `LLM_MODELO_JUIZ` | modelo do Gemini usado só pelo juiz do eval; precisa ser diferente de `LLM_MODELO` (ADR-005); nunca fixado no código | – |
 | `LLM_MODELO_ESTUDANTE` | modelo do Gemini do estudante simulado do eval (`--estudante llm`); vazia, usa o `LLM_MODELO_JUIZ` | – |
-| `LLM_MODELO_SIMPLES` | modelo das tarefas simples (a etapa de gatilhos da anamnese); vazia, usa o `LLM_MODELO` (NS-059) | `LLM_MODELO` |
 | `LIMITE_LLM_POR_MINUTO` | pedidos por minuto, por estudante, nas rotas que chamam o LLM; acima disso a API responde `429` (NS-059) | 6 |
 
 ## Contrato da API
@@ -83,7 +82,7 @@ uv run --env-file .env python -m scripts.importar_taco
 
 - **Limite por usuário:** `POST /api/sessoes`, `/mensagens`, `/cenarios` e `/retorno/encerrar` aceitam até `LIMITE_LLM_POR_MINUTO` pedidos por minuto por estudante (padrão 6). Acima disso a API responde `429 limite_excedido`, com o tempo de espera no cabeçalho `Retry-After`. O limite fica em memória (`app/limite.py`), então vale por instância da API.
 - **Cache:** a etapa de gatilhos repete a saída guardada quando a mesma conversa chega de novo, por exemplo quando o paciente falha e o estudante reenvia a pergunta (`app/llm/cliente.py`, argumento `cache`). A chave é o hash de modelo, prompt e conversa; guarda só a saída validada, por 1 hora e até 256 entradas. O eval não usa o cache.
-- **Modelo menor:** `LLM_MODELO_SIMPLES` troca só o modelo dos gatilhos. A comparação entre modelos está em `docs/governanca.md` (seção 4.4) e se reproduz com `uv run --env-file .env python -m app.eval.gatilhos --modelos <modelo-a> <modelo-b>`.
+- **Gatilhos:** a medição do acerto da etapa de gatilhos está em `docs/governanca.md` (seção 4.4) e se repete com `uv run --env-file .env python -m app.eval.gatilhos --modelos <modelo>`.
 - **Tokens por sessão:** a equipe vê o consumo de cada sessão e a média das concluídas com:
 
 ```sh
@@ -99,33 +98,46 @@ uv run pytest        # testes
 uv run ruff check .  # lint (o mesmo da CI)
 ```
 
-## Estrutura prevista
+## Deploy
 
-Cada pasta é criada pelo card indicado, junto com seu primeiro arquivo real:
+O backend roda no Render (URL pública: <https://nutrisim.onrender.com>, com `GET /health` para conferir) e o banco, no Neon. O frontend é outro serviço (<https://nutrisim-web.onrender.com>).
+
+**Como o deploy dispara.** O workflow `.github/workflows/backend.yml` roda o lint e os testes a cada push e pull request. Só quando o push é na `desenvolvimento` **e** o lint e os testes passam, o job `deploy` chama a API do Render para publicar o commit testado. Ele só roda quando mudam `backend/`, `content/` ou o próprio workflow (a avaliação lê `content/` em tempo de execução). O segredo `RENDER_API_KEY` fica nos *secrets* do GitHub, nunca no repositório.
+
+**Variáveis no Render.** As mesmas da tabela acima, configuradas no painel do serviço: `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY`, `LLM_MODELO`, `FRONTEND_URL` (a URL do frontend, que o CORS libera) e, se quiser, `LIMITE_LLM_POR_MINUTO`. Use um `JWT_SECRET` diferente do de desenvolvimento.
+
+**Migrações.** O workflow publica o código, mas não aplica migrations. Confira o comando de início do serviço no painel do Render: se ele não rodar `alembic upgrade head`, aplique a migration nova no banco do Neon (`uv run --env-file .env alembic upgrade head`, com o `DATABASE_URL` de produção) **antes** de a versão que depende dela entrar no ar.
+
+**Como reverter.** No painel do Render, abra o serviço, vá em *Events* ou *Deploys* e use *Rollback* no último deploy bom. Se a versão ruim já tiver aplicado uma migration, reverta o banco com `alembic downgrade -1` só depois de conferir que a versão anterior do código não depende da coluna nova.
+
+**Hibernação.** No plano gratuito, o Render dorme o serviço depois de cerca de 15 minutos sem requisições. Medido em 01/12/2026, a primeira chamada ao backend depois disso levou **32,7 s** (contra cerca de 0,21 s com o serviço acordado), e o frontend levou 18,6 s para carregar. Para a demonstração, abra `/health` e o `/login` alguns minutos antes. Os números e o método estão em [`docs/limitacoes.md`](../docs/limitacoes.md).
+
+## Estrutura
 
 ```text
 backend/
-├── pyproject.toml          dependências e ferramentas (uv, pytest, ruff)            NS-008
-├── .env.example            nomes das variáveis de ambiente, sem valores             NS-008
+├── pyproject.toml          dependências e ferramentas (uv, pytest, ruff)
+├── .env.example            nomes das variáveis de ambiente, sem valores
 ├── app/
-│   ├── main.py             criação da aplicação e registro das rotas               NS-008
-│   ├── config.py           leitura das variáveis (modelo LLM, chaves, banco)       NS-008
-│   ├── api/                rotas REST agrupadas por etapa do fluxo                 NS-007/008
-│   ├── schemas/            modelos Pydantic: contrato da API e ficha oculta        NS-014
-│   ├── db/                 modelos do banco e migrações (Alembic)                  NS-012
-│   ├── llm/                cliente do LLM, validação + nova tentativa,
-│   │   │                   ferramentas (function calling), registro de tokens     NS-018
-│   │   └── prompts/        prompts versionados do produto (caso, paciente,
-│   │                       adesão, retorno, rubrica)                               NS-019+
+│   ├── main.py             aplicação, CORS e registro das rotas
+│   ├── limite.py           limite de pedidos por usuário nas rotas que chamam o LLM
+│   ├── seguranca.py        hash de senha (argon2id) e token JWT
+│   ├── api/                rotas REST por etapa: auth, caso, anamnese e retorno,
+│   │                       plano, cenarios, feedback, historico e alimentos
+│   ├── schemas/            modelos Pydantic: contrato da API e ficha oculta
+│   ├── db/                 modelos do banco e migrações (Alembic)
+│   ├── llm/                cliente do LLM (validação, nova tentativa, cache, tokens),
+│   │   │                   cenário, retorno, avaliação e recuperação da rubrica
+│   │   └── prompts/        prompts versionados do produto (caso, gatilhos, paciente,
+│   │                       cenário, retorno e avaliação)
 │   ├── motor/              cálculo determinístico, SEM IA:
-│   │                       composição, energia, adequação, restrições, projeção   NS-023+
-│   └── services/           orquestração das 5 etapas (caso → retorno)
+│   │                       composição, energia, adequação, restrições, preços, projeção
+│   └── eval/               runner, estudante simulado, juiz, coerência e gatilhos
+├── scripts/                importar_taco.py e tokens_por_sessao.py
 ├── data/
-│   ├── precos.csv          preço aproximado por 100 g, com fonte e data por linha  NS-043
-│   └── taco/               TACO original (fonte NEPA/UNICAMP) + importação         NS-013
-└── tests/
-    ├── unit/               motor e schemas, comparados a contas feitas à mão       NS-029
-    └── integration/        endpoints com o LLM substituído por respostas fixas     NS-030
+│   ├── precos.csv          preço aproximado por 100 g, com fonte e data por linha
+│   └── taco/               TACO original (fonte NEPA/UNICAMP)
+└── tests/                  pytest; o LLM é trocado por respostas fixas
 ```
 
 ## Regras desta pasta

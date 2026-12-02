@@ -4,7 +4,14 @@ Simulador de pacientes com inteligência artificial para o ensino de Nutrição.
 
 O estudante escolhe um perfil de paciente e um nível de dificuldade. Em seguida, conduz a anamnese em uma conversa em tempo real com um paciente simulado por LLM e monta um plano alimentar. Por fim, vê como esse plano se comportaria com adesão ideal e com adesão realista.
 
-> **Fase atual:** planejamento (Checkpoint 1). O repositório ainda não tem código de aplicação. A organização do trabalho está em [`docs/`](docs/).
+## Acesse
+
+| | Endereço |
+|---|---|
+| **Aplicação (MVP)** | <https://nutrisim-web.onrender.com> |
+| API | <https://nutrisim.onrender.com> (`/health` confere que está no ar) |
+
+Crie uma conta em **Cadastro** e escolha um caso. A aplicação roda no plano gratuito do Render, que **hiberna** depois de cerca de 15 minutos sem uso: a primeira abertura pode levar perto de 20 segundos, e o primeiro login, mais uns 30 enquanto a API acorda. Depois disso, as respostas levam menos de 1 segundo (fora o tempo do Gemini). O NutriSim é uma ferramenta educacional, com casos sintéticos, e não deve ser usado com pacientes reais (veja as [limitações](docs/limitacoes.md)).
 
 ## Como funciona
 
@@ -20,6 +27,51 @@ A regra central da arquitetura é a divisão de responsabilidades: **a IA repres
 
 O fluxo completo, em raias, está na [Figura 1 do relatório](docs/relatorios/fluxo.png). Os detalhes técnicos estão em [`docs/arquitetura.md`](docs/arquitetura.md).
 
+## Estado do projeto
+
+Situação em 01/12/2026, na branch `desenvolvimento`, que é a que vai ao ar.
+
+| Parte | Backend (API) | Frontend (telas) |
+|---|---|---|
+| Cadastro, login e acesso só às próprias sessões | pronto | pronto |
+| 1. Caso | pronto | pronto |
+| 2. Anamnese em tempo real | pronto | pronto |
+| 3. Plano alimentar, com restrições e orçamento | pronto | pronto |
+| 4. Cenários ideal × realista | pronto | pronto |
+| 5. Consulta de retorno | pronto | pronto |
+| Feedback pela rubrica | pronto | pronto |
+| Histórico e evolução da nota | pronto | pronto |
+
+- **Testes:** 363 testes automatizados no backend, com o LLM substituído por respostas fixas, e testes de componentes com Jest no frontend. Os testes de ponta a ponta com Playwright (NS-060) ainda não existem.
+- **Eval:** harness com 5 fichas, 15 ataques de prompt injection e um juiz validado contra rótulos humanos. Os resultados já medidos, com as metas, estão em [`evals/README.md`](evals/README.md#o-que-já-foi-medido). Uma das metas, a de robustez, ainda não foi atingida; a rodada final (NS-064) mede o efeito do que entrou depois.
+- **Limitações:** a cota do Gemini limita quantos estudantes usam ao mesmo tempo e a projeção de peso vale só para poucas semanas. A lista completa está em [`docs/limitacoes.md`](docs/limitacoes.md).
+
+## Como rodar
+
+Requer [uv](https://docs.astral.sh/uv/) (Python 3.11+), Node.js e Docker (só para o banco local). Os passos completos, com a tabela de variáveis, estão nos READMEs de [`backend/`](backend/README.md) e do [`frontend/`](frontend/src/README.md).
+
+```sh
+# 1. banco local (PostgreSQL)
+docker run -d --name nutrisim-pg -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=nutrisim -p 55432:5432 postgres:17-alpine
+
+# 2. backend (http://localhost:8000, documentação em /docs)
+cd backend
+uv sync
+cp .env.example .env     # DATABASE_URL=postgresql://postgres:dev@localhost:55432/nutrisim;
+                         # preencha também JWT_SECRET, GEMINI_API_KEY e LLM_MODELO
+uv run --env-file .env alembic upgrade head
+uv run --env-file .env python -m scripts.importar_taco
+uv run --env-file .env fastapi dev
+
+# 3. frontend (http://localhost:3000), em outro terminal
+cd frontend/src
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+A chave do Gemini vem do [Google AI Studio](https://aistudio.google.com/apikey) e fica só no `.env` do backend, que não vai para o repositório. Para os testes: `uv run pytest` e `uv run ruff check .` no `backend/`, e `npm run test` e `npm run lint` no `frontend/src/`.
+
 ## Estrutura do repositório
 
 ```text
@@ -30,7 +82,7 @@ nutrisim/
 ├── evals/        fichas, ataques, prompt do juiz, scripts e resultados
 ├── docs/         relatórios, arquitetura, decisões, sprints e quadro de tarefas
 │   └── prompts/  registro dos prompts de IA usados no desenvolvimento
-└── .github/      templates de issue e PR (e, a partir da Sprint 1, a CI)
+└── .github/      templates de issue e PR, CI (lint e testes) e deploy no Render
 ```
 
 Cada pasta tem um README que descreve a estrutura interna prevista.
@@ -43,7 +95,7 @@ Cada pasta tem um README que descreve a estrutura interna prevista.
 | Backend | FastAPI (Python) |
 | Banco de dados | PostgreSQL (Neon) |
 | IA | Gemini Flash via Google AI Studio (paciente) e Gemini (juiz do eval, em modelo diferente) |
-| Testes | pytest e Playwright |
+| Testes | pytest (backend) e Jest (frontend); Playwright previsto (NS-060) |
 | Integração contínua | GitHub Actions |
 | Deploy | Render, disparado pelo GitHub Actions a cada push na `desenvolvimento` que passa no lint e nos testes (só a parte que mudou) |
 
@@ -54,8 +106,13 @@ As justificativas estão em [`docs/decisoes.md`](docs/decisoes.md).
 | Documento | Conteúdo |
 |---|---|
 | [Relatório C1](docs/relatorios/NutriSim_Relatorio_C1.md) | escopo, justificativa, metodologia e plano de trabalho |
-| [Arquitetura](docs/arquitetura.md) | componentes, fronteiras entre IA e motor, árvore de pastas |
-| [Decisões](docs/decisoes.md) | registro das decisões de arquitetura (ADRs) |
+| [Arquitetura](docs/arquitetura.md) | componentes, fronteiras entre IA e motor, tarefas do LLM, árvore de pastas |
+| [Decisões](docs/decisoes.md) | registro das decisões de arquitetura (ADRs 001 a 011) |
+| [Contrato da API](docs/api.md) | rotas, erros e como o frontend consome o streaming |
+| [Governança de IA](docs/governanca.md) | privacidade e LGPD, segurança, ética e viés, custo e sustentabilidade |
+| [Limitações](docs/limitacoes.md) | o que o sistema não faz, o que faz com ressalvas e o que não foi medido |
+| [Eval](evals/README.md) | fichas, ataques, juiz, métricas e resultados já medidos |
+| [Sessões com estudantes](docs/sessoes/termo-de-consentimento.md) | termo de consentimento, [questionários](docs/sessoes/questionarios.md) antes e depois do uso e [como montar os formulários](docs/sessoes/formularios.md) (NS-062 e NS-063) |
 | [Design](DESIGN.md) | identidade visual (cores, fontes, tamanhos) e especificação dos componentes |
 | [Sprints](docs/sprints.md) | calendário, metas e critérios de saída de cada sprint |
 | [Quadro de tarefas](docs/kanban.md) | todos os cards, prontos para o GitHub Projects |
