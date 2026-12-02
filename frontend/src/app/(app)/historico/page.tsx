@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChartLine, ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, History, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { Alert } from "@/components/ui/Alert";
 import { estiloBotao } from "@/components/ui/Button";
@@ -121,9 +121,9 @@ export default function HistoricoPage() {
             <div className="relative isolate overflow-hidden min-h-[240px] grid place-items-center px-4 py-12 border border-line rounded-lg">
               <span className="pontos -z-10" aria-hidden />
               <div className="flex flex-col items-center gap-3 text-center">
-                <ChartLine size={24} strokeWidth={1.5} aria-hidden className="text-fg-muted" />
-                <h2 className="m-0 text-[18px] leading-[26px] font-semibold">Nenhuma sessão concluída</h2>
-                <p className="m-0 max-w-[40ch] text-fg-muted">Sua evolução aparece aqui quando você concluir a primeira sessão e receber o feedback.</p>
+                <History size={24} strokeWidth={1.5} aria-hidden className="text-fg-muted" />
+                <h2 className="m-0 text-[18px] leading-[26px] font-semibold">Nenhuma sessão concluída ainda</h2>
+                <p className="m-0 max-w-[40ch] text-fg-muted">Quando você concluir a primeira sessão, o feedback dela aparece aqui para você rever.</p>
                 {!sessoes.length && (
                   <Link href="/caso/novo" className={`${estiloBotao("primary")} mt-2`}>
                     <Plus size={16} strokeWidth={1.5} aria-hidden />

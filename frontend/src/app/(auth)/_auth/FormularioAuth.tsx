@@ -129,10 +129,10 @@ export function FormularioAuth({ modo, email = "", redirect }: { modo: Modo; ema
           {feito ? (
             <>
               <div role="status">
-                <Alert type="success" title={t.feito}>Abrindo o NutriSim…</Alert>
+                <Alert type="success" title={t.feito}>Abrindo o início…</Alert>
               </div>
               <p className="m-0 text-[14px] leading-5 text-fg-muted">
-                Se nada acontecer, <Link href={destino} className="text-fg underline underline-offset-3">abra o NutriSim</Link>.
+                Se nada acontecer, <Link href={destino} className="text-fg underline underline-offset-3">abra o início</Link>.
               </p>
             </>
           ) : (

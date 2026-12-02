@@ -56,7 +56,7 @@ describe("HistoricoPage", () => {
   it("sem sessao concluida mostra o estado vazio", async () => {
     renderizar({ sessoes: [], evolucao: [] });
 
-    expect(await screen.findByRole("heading", { name: "Nenhuma sessão concluída" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nenhuma sessão concluída ainda" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Nova sessão/ })).toHaveAttribute("href", "/caso/novo");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
@@ -64,7 +64,7 @@ describe("HistoricoPage", () => {
   it("com sessao em andamento mostra o vazio e a lista para continuar", async () => {
     renderizar({ sessoes: [item("s1", "anamnese", null, null)], evolucao: [] });
 
-    expect(await screen.findByRole("heading", { name: "Nenhuma sessão concluída" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nenhuma sessão concluída ainda" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Diabetes tipo 2/ })).toHaveTextContent("Etapa 2 de 5 · AnamneseContinuar");
     expect(screen.queryByRole("link", { name: /Nova sessão/ })).not.toBeInTheDocument();
   });

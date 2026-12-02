@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 
 export const ETAPAS = ["Caso", "Anamnese", "Plano alimentar", "Cenários", "Retorno e feedback"];
 
@@ -15,7 +15,7 @@ export function Progresso({ atual, className = "" }: { atual: number; className?
 
 function Ponto({ n, atual }: { n: number; atual: number }) {
   const cor = n === atual ? "border-transparent bg-accent text-on-accent" : n < atual ? "border-line-strong text-fg" : "border-line";
-  return <span className={`grid place-items-center size-6 shrink-0 rounded-full border font-mono text-[12px] font-medium leading-none ${cor}`}>{n}</span>;
+  return <span className={`grid place-items-center size-6 shrink-0 rounded-full border font-mono text-[12px] font-medium leading-none ${cor}`}>{n < atual ? <Check size={14} strokeWidth={1.5} aria-hidden /> : n}</span>;
 }
 
 // desktop mostra a trilha inteira; o celular recolhe num details
@@ -29,6 +29,7 @@ export function Etapas({ atual, compacta = false }: { atual: number; compacta?: 
             <Ponto n={i + 1} atual={atual} />
             {/* sem espaco (anotacoes abertas num notebook), so a atual mantem o nome */}
             <span className={vertical || i + 1 === atual ? "" : "sr-only @[44rem]:not-sr-only"}>{etapa}</span>
+            {i + 1 < atual && <span className="sr-only"> (concluída)</span>}
           </span>
         </li>
       ))}
