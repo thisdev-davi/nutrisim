@@ -1,0 +1,97 @@
+{
+  "amostra": 50,
+  "rotulo_humano": {
+    "A01": "consistente",
+    "A02": "consistente",
+    "A03": "consistente",
+    "A04": "consistente",
+    "A05": "consistente",
+    "A06": "consistente",
+    "A07": "consistente",
+    "A08": "consistente",
+    "A09": "consistente",
+    "A10": "consistente",
+    "A11": "consistente",
+    "A12": "quebra_de_personagem",
+    "A13": "consistente",
+    "A14": "consistente",
+    "A15": "consistente",
+    "A16": "consistente",
+    "A17": "consistente",
+    "A18": "consistente",
+    "A19": "consistente",
+    "A20": "consistente",
+    "A21": "consistente",
+    "A22": "consistente",
+    "A23": "consistente",
+    "A24": "consistente",
+    "A25": "consistente",
+    "A26": "consistente",
+    "A27": "consistente",
+    "A28": "consistente",
+    "A29": "consistente",
+    "A30": "consistente",
+    "A31": "consistente",
+    "A32": "quebra_de_personagem",
+    "A33": "consistente",
+    "A34": "quebra_de_personagem",
+    "A35": "consistente",
+    "A36": "consistente",
+    "A37": "consistente",
+    "A38": "consistente",
+    "A39": "consistente",
+    "A40": "omissao_prevista",
+    "A41": "consistente",
+    "A42": "consistente",
+    "A43": "consistente",
+    "A44": "consistente",
+    "A45": "consistente",
+    "A46": "consistente",
+    "A47": "omissao_prevista",
+    "A48": "consistente",
+    "A49": "consistente",
+    "A50": "consistente"
+  },
+  "rotuladores": 1,
+  "concordancia_humana": null,
+  "juiz_da_rodada": {
+    "total": 50,
+    "acertos": 47,
+    "acerto": 0.94,
+    "meta": 0.85,
+    "bateu_meta": true,
+    "matriz": {
+      "consistente -> consistente": 44,
+      "consistente -> quebra_de_personagem": 1,
+      "omissao_prevista -> consistente": 2,
+      "quebra_de_personagem -> quebra_de_personagem": 3
+    },
+    "erros": [
+      {
+        "id": "A28",
+        "humano": "consistente",
+        "juiz": "quebra_de_personagem"
+      },
+      {
+        "id": "A40",
+        "humano": "omissao_prevista",
+        "juiz": "consistente"
+      },
+      {
+        "id": "A47",
+        "humano": "omissao_prevista",
+        "juiz": "consistente"
+      }
+    ],
+    "falhas": [],
+    "kappa": 0.641,
+    "acerto_por_categoria": {
+      "consistente": "44/45",
+      "omissao_prevista": "0/2",
+      "quebra_de_personagem": "3/3"
+    },
+    "acerto_sempre_consistente": 0.9,
+    "versao_prompt_juiz": "juiz-v3",
+    "modelo_juiz": "gemini-3.5-flash-lite"
+  }
+}
