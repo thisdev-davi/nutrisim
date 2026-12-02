@@ -158,7 +158,7 @@ def listar_sessoes(
         ResumoSessao(
             id=str(linha.id),
             etapa=linha.etapa,
-            perfil=nomes[linha.perfil_id],
+            perfil=nomes.get(linha.perfil_id, linha.perfil_id),  # perfil removido
             dificuldade=linha.dificuldade,
             paciente=Paciente.model_validate(linha.ficha["paciente"]),
             criada_em=linha.criada_em,

@@ -155,7 +155,7 @@ Card: NS-051. O estudante encerra o retorno, e a sessão passa para a etapa `fee
    - `descobertas_pct`: o percentual de informações descobertas, `null` se o caso não tinha nenhuma;
    - `conduta_esperada` e `conduta_escolhida`: `plano` ou `encaminhamento`.
 6. **Quem calcula o quê:** o LLM só escolhe o nível de cada critério e acha as informações reveladas. Os pontos (peso × fração do nível), a nota, o percentual e o nível do critério 4 (informações omitidas) saem das contas do backend. Os critérios e os pesos vêm dos arquivos de `content/rubricas/`.
-7. Sessão encaminhada (ADR-006): a avaliação usa a rubrica do encaminhamento, com a conduta e o motivo, sem plano nem cenários.
+7. Sessão encaminhada (ADR-006): a avaliação usa a rubrica do perfil do caso, como em qualquer sessão, e recebe como conduta o encaminhamento e o motivo, sem plano nem cenários.
 
 | `codigo` | Status | Quando | O que o front exibe |
 |---|---|---|---|
