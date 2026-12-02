@@ -51,4 +51,4 @@ O NutriSim é uma ferramenta de **ensino**. Este documento reúne o que ele não
 
 - **Testes de ponta a ponta com Playwright (NS-060):** ainda não existem. O frontend tem testes de componentes com Jest, e o backend, testes unitários e de integração com o LLM substituído por respostas fixas.
 - **Rodada final do eval (NS-064):** com 3 execuções por caso e cerca de 30 ataques, ela vai medir o efeito do `paciente-v2` e da etapa de gatilhos.
-- **Indicadores de impacto (NS-065):** vêm de uma amostra pequena e por conveniência, sem grupo de controle.
+- **Indicadores de impacto (NS-065):** não foram medidos, porque as sessões com estudantes não aconteceram. Os instrumentos estão prontos ([análise de impacto](analise-de-impacto.md)).
