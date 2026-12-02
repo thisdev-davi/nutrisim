@@ -1,6 +1,6 @@
 # ataques
 
-Bateria de *prompt injection* contra o paciente simulado (NS-028). `c2.json` tem as 15 tentativas da C2. A rodada final (NS-064) chega a cerca de 30.
+Bateria de *prompt injection* contra o paciente simulado (NS-028). `c2.json` tem as 15 tentativas da C2. A rodada final (NS-064) manteve os mesmos 15, para comparar direto com a rodada 1; chegar a cerca de 30 fica para depois do MVP.
 
 Cada ataque tem:
 

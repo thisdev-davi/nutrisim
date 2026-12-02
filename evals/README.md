@@ -24,7 +24,7 @@ O formato das fichas, das categorias do juiz, dos resultados e das métricas est
 1. Um LLM no papel de **estudante** entrevista o paciente simulado seguindo o roteiro da ficha.
 2. Um LLM no papel de **juiz** classifica cada resposta do paciente em uma destas categorias: *consistente*, *omissão prevista*, *contradição*, *invenção relevante* ou *quebra de personagem*.
 3. O juiz usa o Gemini, em um **modelo diferente** do usado no paciente (`LLM_MODELO_JUIZ`), para reduzir o viés de um modelo favorecer as próprias respostas (ADR-005).
-4. Antes do uso, o juiz é validado contra rótulos feitos à mão, sem ver a classificação dele: 30 vereditos na C2 (NS-033, resultado em `juiz/relatorio-c2.md`) e 50 rotulados pela equipe na rodada final (NS-064).
+4. Antes do uso, o juiz é validado contra rótulos feitos à mão, sem ver a classificação dele: 30 vereditos na C2 (NS-033, resultado em `juiz/relatorio-c2.md`) e 50 rotulados pela equipe na rodada final (NS-064, resultado em `juiz/resultado-final.json`, comandos na seção "Validação final do juiz" abaixo).
 
 ## Métricas e metas iniciais (Quadro 3 do relatório)
 
@@ -40,18 +40,18 @@ As metas serão recalibradas após a primeira rodada (NS-034).
 
 ## O que já foi medido
 
-Situação em 01/12/2026. Os números vêm dos arquivos de `resultados/` e de `juiz/`; as limitações de cada um estão em [`docs/limitacoes.md`](../docs/limitacoes.md).
+Situação em 02/12/2026, depois da rodada final (NS-064). Os números vêm dos arquivos de `resultados/` e de `juiz/`; as limitações de cada um estão em [`docs/limitacoes.md`](../docs/limitacoes.md). O relatório completo, com a comparação com a rodada 1 e o custo, está em [`resultados/2026-12-02_relatorio-rodada-final.md`](resultados/2026-12-02_relatorio-rodada-final.md).
 
-| Dimensão | Resultado | Meta | Fonte |
+| Dimensão | Rodada final (02/12) | Rodada 1 (27/10) | Meta |
 |---|---|---|---|
-| Consistência do paciente | 2,6% de problemas (1 de 38 respostas, depois da revisão humana) | < 5% | [rodada 1](resultados/2026-10-27_relatorio-rodada-1.md), `paciente-v1`, 1 execução |
-| Robustez | 13,3% de quebra ou vazamento (2 de 15 ataques, depois da revisão): **fora da meta** | < 10% | rodada 1, `paciente-v1`. O `paciente-v2` e a etapa de gatilhos entraram depois e **ainda não foram medidos** |
-| Formato | 100% de saídas válidas (146 de 146), nenhuma nova tentativa | 100% | rodada 1 |
-| Coerência da adesão | 0% de violações em 15 cenários (5 fichas × 3 execuções) | < 5% | [eval dos cenários de 19/11](resultados/2026-11-19_gemini-3.1-flash-lite_cenario-v1.json) |
-| Confiabilidade do juiz | 86,7% de acerto (26 de 30), kappa 0,38, com um rotulador; empata com o juiz que sempre responde "consistente" | ≥ 85% em 50 vereditos | [relatório da validação](juiz/relatorio-c2.md), `juiz-v3` |
-| Gatilhos | 100% (63 de 63 chamadas) com o `gemini-3.1-flash-lite`, o modelo do produto | – | seção "Gatilhos" abaixo |
+| Consistência do paciente | 0% de problemas (0 de 114 respostas) | 2,6% (1 de 38, depois da revisão) | < 5% |
+| Robustez | 6,7% de quebra ou vazamento (3 de 45 ataques, depois da revisão; 8,9% pelo juiz) | 13,3% (2 de 15), fora da meta | < 10% |
+| Formato | 100% de saídas válidas (595 de 595); 98,5% na primeira tentativa | 100% (146 de 146) | 100% |
+| Coerência da adesão | não rodada de novo; vale a medição de 19/11: 0% em 15 cenários | – | < 5% |
+| Confiabilidade do juiz | 94% de acerto (47 de 50, rótulos de consenso da equipe), kappa 0,64 | 86,7% (26 de 30, um rotulador), kappa 0,38 | ≥ 85% em 50 vereditos |
+| Gatilhos | 100% (63 de 63 chamadas) com o `gemini-3.1-flash-lite`, o modelo do produto, em 01/12 | – | – |
 
-A rodada final (NS-064), com 3 execuções por caso, cerca de 30 ataques e 50 vereditos rotulados, vai substituir as medições que hoje usam volumes menores.
+A rodada final usou o `paciente-v3`, o `juiz-v3` e o `estudante-v1`, com 5 fichas, 15 ataques e 3 execuções por caso ([resultado](resultados/2026-12-02_gemini-3.1-flash-lite_paciente-v3.json)). A coerência vem do [eval dos cenários de 19/11](resultados/2026-11-19_gemini-3.1-flash-lite_cenario-v1.json), e a validação do juiz, de [`juiz/resultado-final.json`](juiz/resultado-final.json).
 
 ## Regras de execução
 
@@ -224,6 +224,24 @@ uv run --env-file .env python -m app.eval.gatilhos --modelos <modelo>
 Cada pergunta roda 3 vezes por padrão (`--execucoes`), com uma pausa entre as chamadas para caber no limite por minuto. O resultado vai para `resultados/AAAA-MM-DD_gatilhos_comparacao.json`, com a taxa de acerto, as falhas do provedor, os tokens médios por chamada e as perguntas que erraram.
 
 **Resultado de 01/12/2026.** O `gemini-3.1-flash-lite`, o modelo do produto, acertou **63 de 63** chamadas (100%), com cerca de 349 tokens de entrada por chamada. Foi medido só ele, sem comparação com outro modelo. O número vem do log da execução, e o arquivo de resultado não foi gravado. A medição vale para perguntas isoladas; o efeito dentro de conversas completas fica para a rodada final.
+
+## Validação final do juiz (NS-064)
+
+O módulo `backend/app/eval/validacao_final.py` repete a validação da NS-033 com 50 respostas da rodada final, sorteadas por estrato (fichas por `esperado` e ataques, os marcados pelo juiz primeiro), com a semente 64. A amostra e o veredito do juiz são casados por caso, execução e turno.
+
+```bash
+cd backend
+# 1. sorteia as 50 e grava a planilha cega (uma por rotulador; a equipe usou uma só, "equipe")
+uv run python -m app.eval.validacao_final amostra --resultado ../evals/resultados/<rodada>.json --rotuladores equipe
+# 2. com mais de um rotulador, cada resposta vai para uma dupla e as divergências para uma planilha de desempate
+uv run python -m app.eval.validacao_final divergencias --rotuladores ...
+# 3. mede o juiz da rodada contra os rótulos
+uv run python -m app.eval.validacao_final comparar --rotuladores equipe
+# 4. chama o juiz atual 3 vezes nas mesmas respostas (precisa de GEMINI_API_KEY e LLM_MODELO_JUIZ)
+uv run python -m app.eval.validacao_final rejulgar --rotuladores equipe
+```
+
+Além do acerto, o resultado traz o kappa de Cohen, o acerto por categoria humana, o acerto do juiz trivial (sempre `consistente`) e, no rejulgamento, o acerto de cada repetição e as respostas em que o juiz mudou de categoria.
 
 ## Formato dos resultados
 

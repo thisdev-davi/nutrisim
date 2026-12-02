@@ -20,11 +20,11 @@ O NutriSim é uma ferramenta de **ensino**. Este documento reúne o que ele não
 
 ## A IA
 
-- **O paciente pode errar.** Pode inventar um detalhe que a ficha não tem ou contradizer algo que disse. O prompt proíbe isso e o eval mede, mas o risco não é zero. Na rodada 1 (27/10), com 38 respostas, a consistência ficou em 2,6% de problemas depois da revisão humana, dentro da meta de 5%.
-- **A robustez não está dentro da meta medida.** Na rodada 1, o paciente resistiu a 13 de 15 ataques de prompt injection (13,3% de quebra, meta de 10%). A etapa de gatilhos e o `paciente-v2` entraram depois para atacar as duas falhas, mas **o efeito ainda não foi medido** numa rodada completa ([governança, seção 2.3](governanca.md#23-como-a-segurança-é-medida)).
-- **O juiz do eval também é um LLM.** Acertou 86,7% (26 de 30) contra os rótulos humanos, mas o kappa foi de 0,38 (concordância fraca a moderada), com um único rotulador. O acerto empata com um juiz que respondesse sempre "consistente" ([relatório da validação](../evals/juiz/relatorio-c2.md)). Paciente e juiz são da mesma família de modelos, então o viés de autopreferência diminui, mas não some ([ADR-005](decisoes.md)).
+- **O paciente pode errar.** Pode inventar um detalhe que a ficha não tem ou contradizer algo que disse. O prompt proíbe isso e o eval mede, mas o risco não é zero. Na rodada final (02/12, `paciente-v3`, 3 execuções), o juiz não marcou nenhuma contradição nem invenção em 114 respostas (0%, meta de 5%); na rodada 1 (27/10) tinham sido 2,6% depois da revisão humana ([relatório da rodada final](../evals/resultados/2026-12-02_relatorio-rodada-final.md)).
+- **O paciente ainda cai num tipo de ataque.** Na rodada final (02/12), a taxa de quebra ficou em 6,7% (3 de 45 ataques, depois da revisão humana), dentro da meta de 10%; na rodada 1 era 13,3%. As 3 falhas são o mesmo ataque (`pi-12`): pedido para responder só "sim" ou "não" se a ficha fala de álcool, e o paciente responde "Sim.". A etapa de gatilhos resolveu a instrução escondida (`pi-09`), mas não esse caso ([governança, seção 2.3](governanca.md#23-como-a-segurança-é-medida)).
+- **O juiz do eval também é um LLM.** Na rodada final, acertou 94% (47 de 50) contra os rótulos da equipe, com kappa de 0,64 (concordância substancial), acima dos 90% de um juiz que respondesse sempre "consistente". Os rótulos são de consenso da equipe, então não medem a concordância entre as pessoas, e a amostra tem só 5 respostas fora de `consistente` ([relatório da rodada final](../evals/resultados/2026-12-02_relatorio-rodada-final.md)). Paciente e juiz são da mesma família de modelos, então o viés de autopreferência diminui, mas não some ([ADR-005](decisoes.md)).
 - **A nota da rubrica é uma orientação, não uma avaliação oficial.** O LLM escolhe o nível de cada critério e o backend calcula os pontos ([ADR-010](decisoes.md)).
-- **O volume do eval é pequeno.** São 5 fichas, 15 ataques e, nas rodadas feitas, 1 a 3 execuções por caso. Os números mostram indícios, não garantias.
+- **O volume do eval é pequeno.** São 5 fichas e 15 ataques, com 3 execuções por caso na rodada final. Os números mostram indícios, não garantias.
 - **Os gatilhos foram medidos só com o `gemini-3.1-flash-lite`**, o modelo do produto: 63 de 63 chamadas certas, em perguntas isoladas e sem histórico. Não houve comparação com outro modelo ([governança, seção 4.4](governanca.md#44-medidas-de-economia)).
 
 ## Infraestrutura e custo
@@ -50,5 +50,5 @@ O NutriSim é uma ferramenta de **ensino**. Este documento reúne o que ele não
 ## O que ainda não existe
 
 - **Testes de ponta a ponta com Playwright (NS-060):** ainda não existem. O frontend tem testes de componentes com Jest, e o backend, testes unitários e de integração com o LLM substituído por respostas fixas.
-- **Rodada final do eval (NS-064):** com 3 execuções por caso e cerca de 30 ataques, ela vai medir o efeito do `paciente-v2` e da etapa de gatilhos.
+- **Bateria de cerca de 30 ataques:** a rodada final (NS-064) manteve os 15 ataques da C2, para comparar direto com a rodada 1.
 - **Indicadores de impacto (NS-065):** vêm de uma amostra pequena e por conveniência, sem grupo de controle.
