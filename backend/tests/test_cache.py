@@ -156,26 +156,3 @@ def test_eval_sem_sessao_nao_usa_cache(monkeypatch, banco):
     anamnese.gatilhos_acionados(banco, paciente, "<pergunta>oi</pergunta>")
     anamnese.gatilhos_acionados(banco, paciente, "<pergunta>oi</pergunta>")
     assert len(chamadas) == 2  # noqa: PLR2004
-
-
-@pytest.mark.usefixtures("usuario", "banco")
-def test_gatilhos_usam_o_modelo_simples_e_o_paciente_o_principal(monkeypatch):
-    """LLM_MODELO_SIMPLES troca so a etapa de gatilhos."""
-    chamadas = provedor_falso(monkeypatch, [EXEMPLO, NENHUM, fala("Oi.")])
-    monkeypatch.setenv("LLM_MODELO_SIMPLES", "modelo-pequeno")
-    sessao = client.post("/api/sessoes", json=NOVA).json()
-    client.post(f"/api/sessoes/{sessao['id']}/mensagens", json={"texto": "Oi"})
-
-    assert [c["model"] for c in chamadas] == [
-        "modelo-teste",  # caso
-        "modelo-pequeno",  # gatilhos
-        "modelo-teste",  # paciente
-    ]
-
-
-def test_modelo_simples_vazio_cai_no_principal(monkeypatch):
-    """sem a variavel (ou vazia), nada muda."""
-    monkeypatch.delenv("LLM_MODELO_SIMPLES", raising=False)
-    assert cliente.modelo_simples() is None
-    monkeypatch.setenv("LLM_MODELO_SIMPLES", "")
-    assert cliente.modelo_simples() is None

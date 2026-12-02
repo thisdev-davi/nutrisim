@@ -2,8 +2,6 @@
 tipo: rubrica
 perfis: [adulto-hipertensao, adulto-diabetes-tipo2, adulto-dislipidemia, idoso-baixa-ingestao]
 versao: 1
-revisado_por:
-revisado_em:
 ---
 
 # Rubrica: o plano alimentar

@@ -22,7 +22,6 @@ from app.llm.cliente import (
     LLMIndisponivelError,
     SaidaInvalidaError,
     gerar,
-    modelo_simples,
 )
 from app.llm.retorno import contexto_retorno
 from app.schemas.api import (
@@ -95,17 +94,16 @@ def gatilhos_acionados(
 ) -> list[int]:
     """posicoes das omissoes que a conversa ja acionou.
 
-    Tarefa simples: roda no LLM_MODELO_SIMPLES, se definido, e repete a saida
-    guardada quando a mesma conversa chega de novo (por exemplo, quando o
-    paciente falha e o estudante reenvia a pergunta). Fora de uma sessao, como
-    no eval, nao usa o cache, para cada rodada medir de novo.
+    Repete a saida guardada quando a mesma conversa chega de novo (por exemplo,
+    quando o paciente falha e o estudante reenvia a pergunta). Fora de uma
+    sessao, como no eval, nao usa o cache, para cada rodada medir de novo.
 
     Args:
         db: sessao do banco, para o registro de tokens.
         paciente: o que o paciente sabe sobre si, com todas as omissoes.
         entrada: a conversa, ja entre as tags.
         sessao_id: sessao do estudante, quando houver.
-        modelo: modelo a usar; vazio usa o das tarefas simples.
+        modelo: modelo a usar; vazio usa o LLM_MODELO.
 
     Returns:
         indices, na lista de omissoes, dos gatilhos acionados.
@@ -120,7 +118,7 @@ def gatilhos_acionados(
         entrada=entrada,
         instrucao=PROMPT_GATILHOS.read_text(encoding="utf-8") + gatilhos,
         sessao_id=sessao_id,
-        modelo=modelo or modelo_simples(),
+        modelo=modelo,
         cache=sessao_id is not None,
     ).acionados
 

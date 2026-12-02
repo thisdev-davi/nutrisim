@@ -2,8 +2,6 @@
 tipo: roteiro
 perfis: [adulto-diabetes-tipo2]
 versao: 1
-revisado_por:
-revisado_em:
 ---
 
 # Roteiro: adulto com diabetes tipo 2

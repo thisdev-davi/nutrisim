@@ -82,15 +82,6 @@ def _cliente() -> genai.Client:
     return genai.Client(http_options=types.HttpOptions(retry_options=retentativa))
 
 
-def modelo_simples() -> str | None:
-    """modelo das tarefas simples (gatilhos), de LLM_MODELO_SIMPLES.
-
-    Returns:
-        nome do modelo, ou None para usar o LLM_MODELO.
-    """
-    return os.environ.get("LLM_MODELO_SIMPLES") or None
-
-
 def _chave(modelo: str, schema: type[BaseModel], instrucao: str, entrada: str) -> str:
     # hash do que define a resposta: modelo, schema, prompt e entrada
     partes = (modelo, schema.__qualname__, instrucao, entrada)

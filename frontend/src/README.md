@@ -4,28 +4,32 @@ Aplicação web em Next.js (React) com Tailwind CSS, pensada primeiro para o cel
 
 **Responsável:** Pedro Augusto.
 
-## Estrutura prevista
+## Estrutura
+
+Comandos a partir de `frontend/src/` (é onde fica o `package.json`).
 
 ```text
-frontend/
-├── src/
-│   ├── app/                    rotas (App Router)
-│   │   ├── page.tsx            início
-│   │   ├── entrar/             login e cadastro (RF01)                           NS-036
-│   │   ├── caso/novo/          escolha de perfil e dificuldade (RF02)            NS-021
-│   │   ├── sessoes/[id]/
-│   │   │   ├── anamnese/       chat em tempo real com o paciente (RF04)         NS-022
-│   │   │   ├── plano/          montagem do plano com busca na TACO (RF05, RF06) NS-042
-│   │   │   ├── cenarios/       ideal × realista, gráficos de peso e adequação   NS-048
-│   │   │   ├── retorno/        consulta de retorno (RF09)                        NS-052
-│   │   │   └── feedback/       resultado da rubrica (RF10)                       NS-052
-│   │   └── historico/          sessões anteriores e evolução (RF11)              NS-054
-│   ├── components/             chat, busca de alimentos, gráficos, navegação entre etapas
-│   └── lib/                    cliente da API tipado a partir do contrato (docs/api.md)
-└── e2e/                        testes Playwright em celular (360 px) e desktop   NS-060
+frontend/src/
+├── app/                        rotas (App Router)
+│   ├── (auth)/login, cadastro  entrada e criação de conta (RF01)
+│   └── (app)/                  área logada
+│       ├── page.tsx            início: sessão para continuar e sessões recentes
+│       ├── caso/novo/          escolha de perfil e dificuldade (RF02)
+│       ├── historico/          sessões anteriores e evolução da nota (RF11)
+│       └── sessoes/[id]/       uma página que mostra a etapa salva da sessão
+│           ├── _anamnese/      chat em tempo real, anotações e encerramento (RF04); o retorno reaproveita o chat
+│           ├── _plano/         montagem do plano com busca na TACO (RF05, RF06)
+│           ├── _cenarios/      ideal × realista, gráficos de peso e adequação
+│           └── _feedback/      nota por critério, pontos fortes, lacunas e informações não descobertas (RF10)
+├── components/
+│   ├── ui/                     botão, campo, alerta, etapas, barra lateral, tema
+│   └── providers/              autenticação e cache de consultas
+├── lib/                        cliente da API, leitor do streaming (SSE) e ambiente
+├── schemas/                    validação dos formulários (zod)
+└── proxy.ts                    redireciona para /login quem está sem token
 ```
 
-As rotas são uma proposta e podem mudar com os wireframes (NS-010) e o contrato da API (NS-007).
+**Estado.** Estão prontas as telas de login e cadastro, início, escolha do caso, anamnese, plano, cenários, retorno e feedback (NS-052) e histórico e evolução (NS-054). Os testes de ponta a ponta com Playwright (NS-060) ainda não existem. A API de todas as etapas está pronta ([`docs/api.md`](../../docs/api.md)).
 
 ## Requisitos que valem para toda tela
 
@@ -35,13 +39,25 @@ As rotas são uma proposta e podem mudar com os wireframes (NS-010) e o contrato
 - **Sem IA no navegador:** o frontend só conversa com o backend e nunca chama o provedor de LLM.
 - **Projeções com aviso:** gráficos de peso e adequação sempre exibem a limitação do modelo.
 
-## Como rodar?
+## Como rodar
 
-- Copie o `.env.example` para `.env.local` e aponte `NEXT_PUBLIC_BACK_END_API` para o backend (sem ela, usa `http://localhost:8000`).
+Requer Node.js. O backend precisa estar no ar (ou use a API publicada).
+
+```sh
+cd frontend/src
+cp .env.example .env.local     # aponte NEXT_PUBLIC_BACK_END_API para o backend
+npm install
+npm run dev                    # sobe em http://localhost:3000
+```
+
+- `NEXT_PUBLIC_BACK_END_API` é a única variável do frontend e é pública por definição (vai para o navegador): coloque só a URL da API, nunca chaves. Sem ela, usa `http://localhost:8000`.
 - Sem login, as telas do app redirecionam para `/login`. Crie a conta em `/cadastro`; o token fica no cookie `nutrisim_token`.
+- **Produção:** o frontend publicado está em <https://nutrisim-web.onrender.com>, apontando para a API em <https://nutrisim.onrender.com>.
 
-- Para inciar o servidor:
->> npm run dev
+## Como testar
 
-- Para a análise sintática e semântica estática no código:
->> npm run lint
+```sh
+npm run lint     # análise estática (o mesmo da CI)
+npm run test     # testes de componentes com Jest e Testing Library
+npm run build    # confere que o build de produção compila
+```
