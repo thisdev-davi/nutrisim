@@ -349,3 +349,14 @@ def test_trecho_que_o_paciente_nao_disse_nao_e_citado(monkeypatch, banco, usuari
 
     corpo = encerrar(nova_sessao(banco, usuario)).json()
     assert [o["trecho"] for o in corpo["descobertas"]] == [None, FALA_CERVEJA]
+
+
+def test_rubrica_salva_com_bom_e_lida(monkeypatch, tmp_path):
+    """o bom do bloco de notas nao pode esconder o cabecalho."""
+    (tmp_path / "rubricas").mkdir()
+    (tmp_path / "roteiros").mkdir()
+    (tmp_path / "rubricas" / "r.md").write_text(
+        "---\nperfis: [p]\n---\n## 1. Criterio (peso 2)\n", encoding="utf-8-sig"
+    )
+    monkeypatch.setattr(rubricas, "CONTENT", tmp_path)
+    assert [c.numero for c in rubricas.criterios(rubricas.carregar("p"))] == [1]

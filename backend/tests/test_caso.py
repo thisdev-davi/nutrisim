@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -175,3 +176,21 @@ def test_caso_que_falhou_guarda_tokens_sem_sessao(monkeypatch, banco):
     chamadas = [o for o in banco.objetos if isinstance(o, ChamadaLLM)]
     assert len(chamadas) == cliente.TENTATIVAS
     assert all(c.sessao_id is None for c in chamadas)
+
+
+def test_lista_sessao_de_perfil_removido(banco, usuario):
+    """perfil que saiu da lista aparece pelo id, sem derrubar o inicio."""
+    banco.add(
+        Sessao(
+            id=uuid4(),
+            usuario_id=usuario.id,
+            perfil_id="perfil-antigo",
+            dificuldade="facil",
+            etapa="anamnese",
+            ficha=json.loads(EXEMPLO),
+            criada_em=datetime.now(UTC),
+        )
+    )
+    lista = client.get("/api/sessoes")
+    assert lista.status_code == status.HTTP_200_OK
+    assert lista.json()[0]["perfil"] == "perfil-antigo"

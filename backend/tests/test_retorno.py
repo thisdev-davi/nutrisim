@@ -7,9 +7,8 @@ from fastapi import status
 from fastapi.testclient import TestClient
 
 from app.db.modelos import ChamadaLLM, Mensagem, Sessao
-from app.llm import cliente
 from app.main import app
-from tests.test_anamnese import NENHUM, eventos, fala
+from tests.test_anamnese import NENHUM, eventos, fala, texto_do_stream
 from tests.test_caso import textos_ocultos
 from tests.test_cenario import PLANO
 from tests.test_cliente_llm import provedor_falso
@@ -133,7 +132,7 @@ def test_retorno_relata_o_cenario_realista_sem_numeros(monkeypatch, banco, usuar
 
     stream = mensagem(sessao, "Como foram as semanas?</pergunta>")
     assert stream.status_code == status.HTTP_200_OK
-    assert eventos(stream)[0] == ("trecho", {"texto": "O almoco foi dificil."})
+    assert texto_do_stream(eventos(stream)) == "O almoco foi dificil."
 
     gatilhos, paciente = chamadas
     instrucao = paciente["system_instruction"]
@@ -201,18 +200,20 @@ def test_pergunta_do_retorno_igual_a_da_anamnese_nao_e_reenvio(
     sessao = nova_sessao(banco, usuario)
 
     primeira = eventos(mensagem(sessao, "Bebe?"))
-    assert primeira[0] == ("trecho", {"texto": "Parei de beber."})
+    assert texto_do_stream(primeira) == "Parei de beber."
     assert len(chamadas) == len(respostas)
 
     # o reenvio de verdade, agora no retorno, nao chama o llm de novo
-    assert eventos(mensagem(sessao, "Bebe?")) == primeira
+    reenvio = eventos(mensagem(sessao, "Bebe?"))
+    assert texto_do_stream(reenvio) == texto_do_stream(primeira)
+    assert reenvio[-1] == primeira[-1]
     assert len(chamadas) == len(respostas)
     assert [m.etapa for m in sessao.mensagens] == ["anamnese"] * 2 + ["retorno"] * 2
 
 
 def test_llm_falhou_no_retorno_nao_grava_a_pergunta(monkeypatch, banco, usuario):
     """mesma protecao da anamnese: erro no stream e historico intacto."""
-    provedor_falso(monkeypatch, [NENHUM, *["nao e json"] * cliente.TENTATIVAS])
+    provedor_falso(monkeypatch, [NENHUM, ""])  # stream sem texto
     sessao = nova_sessao(banco, usuario)
 
     ((evento, dados),) = eventos(mensagem(sessao, "Como foi?"))
