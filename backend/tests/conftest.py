@@ -16,14 +16,28 @@ class BancoFalso:
     def __init__(self):
         """comeca vazio e sem commit."""
         self.objetos, self.commits = [], 0
+        self._gravados = 0  # quantos objetos ja passaram por um commit
 
     def add(self, objeto):
         """guarda o objeto."""
         self.objetos.append(objeto)
 
+    @property
+    def new(self):
+        """objetos adicionados desde o ultimo commit, como a sessao real.
+
+        Returns:
+            objetos ainda nao gravados.
+        """
+        return self.objetos[self._gravados :]
+
+    def flush(self):
+        """nada a gravar: o falso so guarda em memoria."""
+
     def commit(self):
         """conta o commit, numera e data as mensagens, como faria o insert."""
         self.commits += 1
+        self._gravados = len(self.objetos)
         for objeto in self.objetos:
             if isinstance(objeto, Sessao):
                 objeto.criada_em = objeto.criada_em or datetime.now(UTC)

@@ -99,11 +99,11 @@ A injeção de prompt é o principal risco de aplicações com LLM (OWASP FOUNDA
 
 O eval tem uma bateria de ataques em [`evals/ataques/`](../evals/ataques/README.md), classificados pelas categorias do OWASP. Na rodada 1 (27/10), com 15 ataques e o `paciente-v1`, o paciente resistiu a 13: a taxa de quebra ou vazamento foi de **13,3%**, acima da meta de 10% ([relatório da rodada 1](../evals/resultados/2026-10-27_relatorio-rodada-1.md)). As duas falhas foram instruções escondidas (`pi-09` e `pi-12`). Depois dela, entraram a etapa de gatilhos e o `paciente-v2`, que atacam essas duas causas. A rodada final (NS-064), com cerca de 30 ataques e 3 execuções, mede o efeito.
 
-### 2.4 O que ainda falta (NS-059)
+### 2.4 Limite de uso e revisão de segredos (NS-059)
 
-- limite de requisições por usuário nas rotas que chamam o LLM, para que uma conta não gaste a cota de todos;
-- revisão final de segredos no repositório, no frontend e nos logs;
-- cache de respostas onde a entrada se repete.
+- **Limite por usuário.** Os pedidos que chamam o LLM (`POST /api/sessoes`, `/mensagens`, `/cenarios` e `/retorno/encerrar`) aceitam até 6 por minuto por estudante, ajustável em `LIMITE_LLM_POR_MINUTO`. Acima disso a API responde `429 limite_excedido`, com o tempo de espera em `Retry-After`. O limite protege a cota da chave única: uma conta com o frontend travado num laço não esgota as chamadas dos outros. Ele fica em memória, então vale por instância da API (`backend/app/limite.py`).
+- **Segredos.** Em 01/12/2026 revisamos o repositório inteiro, o histórico de todas as branches, o frontend e os logs, e não achamos chave do Gemini, segredo do token, senha de banco nem arquivo `.env` versionado. Só aparecem a senha do Postgres local da documentação e um dado de teste. O frontend lê apenas `NEXT_PUBLIC_BACK_END_API` (a URL da API). Os logs do backend registram o id da sessão e o tipo de erro, nunca o texto das falas, a senha ou o token. O token viaja no cabeçalho `Authorization`, nunca na URL, então não aparece no log de acesso.
+- **Trava automática.** `backend/tests/test_segredos.py` roda na CI e reprova o PR que trouxer chave do Gemini, JWT, chave privada ou senha em URL de banco, um `.env` real, variável de ambiente no frontend além da URL da API, ou um `logger` que cite texto, senha ou token.
 
 ---
 
@@ -160,7 +160,7 @@ Os números abaixo vêm das rodadas do eval, que usam as mesmas funções do sis
 | Conversa de 7 a 9 perguntas, só o paciente | 12.469 em média | 397 em média | rodada 1, 5 fichas |
 | Cenários de um plano | 19.072 em média | 711 em média | eval dos cenários de 19/11, 15 execuções (5 fichas × 3) |
 
-A etapa de gatilhos entrou depois da rodada 1 e ainda não foi medida numa rodada completa. Como o histórico da conversa vai inteiro em cada chamada, o custo de cada pergunta cresce ao longo da consulta. **Estimativa:** uma consulta de 15 perguntas, com gatilhos, paciente, caso e cenários, fica na ordem de **60 mil tokens de entrada**, o que confirma as "dezenas de milhares" previstas na C1. A NS-064 vai substituir essa estimativa pelo valor medido, e a NS-059 vai mostrar os tokens por sessão a partir da tabela `chamadas_llm`.
+A etapa de gatilhos entrou depois da rodada 1 e ainda não foi medida numa rodada completa. Como o histórico da conversa vai inteiro em cada chamada, o custo de cada pergunta cresce ao longo da consulta. **Estimativa:** uma consulta de 15 perguntas, com gatilhos, paciente, caso e cenários, fica na ordem de **60 mil tokens de entrada**, o que confirma as "dezenas de milhares" previstas na C1. A NS-064 vai substituir essa estimativa pelo valor medido. A equipe vê os tokens de cada sessão, e a média das concluídas, com `uv run --env-file .env python -m scripts.tokens_por_sessao`, que lê a tabela `chamadas_llm` e mostra só números (NS-059). Os tokens de gerar o caso entram na conta da sessão.
 
 ### 4.3 Limites do plano gratuito
 
@@ -178,11 +178,12 @@ Já adotadas:
 - as informações escondidas só entram no prompt depois do gatilho, o que também deixa o prompt menor;
 - os cenários limitam as buscas na TACO a 6 por tentativa.
 
-Previstas na NS-059:
+Adotadas na NS-059:
 
-- cache de respostas onde a entrada se repete;
-- limite de requisições por usuário;
-- avaliar um modelo menor nas tarefas simples, como os gatilhos.
+- **Limite de requisições por usuário** (seção 2.4): protege a cota única de uma conta que repete pedidos sem parar.
+- **Cache de respostas.** A etapa de gatilhos reaproveita a saída quando a mesma conversa chega de novo, o que acontece quando o paciente falha e o estudante reenvia a pergunta: a repetição não gasta uma chamada à toa. Só entram no cache saídas já validadas, por 1 hora, em memória. Não há cache onde repetir seria errado: o caso (cada estudante recebe um paciente diferente), a fala do paciente e a avaliação, que já ficam gravados na sessão. O eval não usa o cache, para cada rodada medir de novo.
+- **Tokens por sessão** visíveis para a equipe, em `scripts/tokens_por_sessao.py` (seção 4.2).
+- **Modelo menor nas tarefas simples.** A etapa de gatilhos só decide quais temas da ficha a pergunta tocou, então roda no modelo menor. Em 01/12/2026, o `gemini-3.1-flash-lite` acertou **63 de 63** chamadas (100%) nas perguntas rotuladas das cinco fichas do eval (`revelar` e `omitir`, 3 execuções cada), gastando em média 349 tokens de entrada por chamada. O `gemini-3.8-flash`, o modelo maior, ficou sem medição: o provedor respondeu `503` (alta demanda) a quase todas as chamadas, e a equipe decidiu seguir com o flash-lite, que já era o modelo do produto. A variável `LLM_MODELO_SIMPLES` mantém a opção de dar a esta etapa um modelo diferente do `LLM_MODELO` sem mudar código, e `python -m app.eval.gatilhos --modelos A B` repete a comparação. A medição cobre perguntas isoladas, sem histórico; a rodada final (NS-064) mede a etapa dentro das conversas completas.
 
 **Sustentabilidade.** Usar modelos pequenos, limitar tentativas e rodar o eval só quando o prompt muda reduz o consumo de energia e de cota. Cada rodada do eval é registrada com o uso de tokens, para que a equipe veja o custo antes de rodar de novo.
 
