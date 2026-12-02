@@ -5,6 +5,8 @@ import { expect, type Page } from "@playwright/test";
 // temas, e nada de rolagem horizontal (o projeto celular roda em 360 px).
 // soft: uma tela com problema nao esconde as seguintes
 export async function auditar(page: Page, tela: string) {
+  // sem isto o axe mede a cor no meio da transicao da troca de tema
+  await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important }" });
   for (const tema of ["light", "dark"] as const) {
     // o tema padrao segue o sistema (next-themes com enableSystem)
     await page.emulateMedia({ colorScheme: tema });
