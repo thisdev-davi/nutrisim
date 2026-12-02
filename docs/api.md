@@ -11,7 +11,7 @@ Card: NS-007. Todas as etapas têm rota e contrato: caso e anamnese ([logo abaix
 - Todas as rotas ficam sob `/api`. A URL do backend vem de variável de ambiente. Como as chamadas rodam no navegador, no Next.js ela precisa do prefixo `NEXT_PUBLIC_` (`NEXT_PUBLIC_BACK_END_API`, padrão `http://localhost:8000`).
 - **A ficha oculta nunca sai do backend.** O front só recebe o que o estudante pode ver do paciente (`nome`, `idade`, `queixa_principal`) e o histórico da conversa.
 - **Autenticação (NS-035):** `POST /api/auth/cadastro` e `POST /api/auth/login` devolvem `{"token", "usuario"}`. Todas as outras rotas sob `/api` exigem `Authorization: Bearer <token>`. Sem token, a resposta é `401` com `nao_autenticado`; com token expirado (8 horas) ou inválido, `401` com `token_invalido`, e o front volta para o login. Login errado é `401` com `credenciais_invalidas`, e e-mail já cadastrado é `409` com `email_em_uso`. A sessão de outro estudante responde `404`.
-- **LLM:** o `POST /api/sessoes` gera o caso e salva a sessão no banco (NS-019). O paciente responde com o LLM e o histórico fica salvo por sessão (NS-020). Até a NS-070, a fala chega inteira num único `trecho`. As rotas que chamam o LLM (`POST /sessoes`, `/mensagens`, `/cenarios` e `/retorno/encerrar`) têm limite de pedidos por minuto por estudante ([`limite_excedido`](#como-exibir-cada-erro), NS-059).
+- **LLM:** o `POST /api/sessoes` gera o caso e salva a sessão no banco (NS-019). O paciente responde com o LLM e o histórico fica salvo por sessão (NS-020). A fala chega em vários `trecho`, assim que o LLM escreve (NS-070), e só é gravada depois do último. As rotas que chamam o LLM (`POST /sessoes`, `/mensagens`, `/cenarios` e `/retorno/encerrar`) têm limite de pedidos por minuto por estudante ([`limite_excedido`](#como-exibir-cada-erro), NS-059).
 
 ## Fluxo das etapas 1 e 2
 
@@ -91,7 +91,7 @@ Toda resposta de erro, fora do stream, tem o formato `{"erro": {"codigo", "mensa
 | `limite_excedido` | 429 | o estudante passou do limite de pedidos por minuto nas rotas que chamam o LLM (`POST /sessoes`, `/mensagens`, `/cenarios` e `/retorno/encerrar`); o cabeçalho `Retry-After` traz os segundos até liberar | a mensagem, o botão de enviar desabilitado até o fim da espera e "Tentar de novo" depois. Vale também antes do stream: chega como JSON comum, e não como evento `erro` |
 | `http_<status>` | outro | rota ou método inexistente | é bug do front: mensagem genérica |
 | `paciente_indisponivel` | – (evento `erro`) | o LLM estava indisponível ou não devolveu uma fala válida. A pergunta não é salva | a mensagem e "Tentar de novo", reenviando a mesma pergunta |
-| `stream_interrompido` | – | gerado pelo front quando a conexão cai. O backend segue até o fim e pode ter salvo a pergunta e a fala | a mensagem e "Tentar de novo", reenviando a mesma pergunta. Se ela já for a última pergunta salva, o backend devolve a fala gravada em `trecho` e `fim`, sem gerar outra nem duplicar o turno |
+| `stream_interrompido` | – | gerado pelo front quando a conexão cai. Se ela caiu no meio da fala, nada foi gravado; se caiu entre a gravação e o `fim`, a pergunta e a fala já estão salvas | a mensagem e "Tentar de novo", reenviando a mesma pergunta. Se ela já for a última pergunta salva, o backend devolve a fala gravada em `trecho` e `fim`, sem gerar outra nem duplicar o turno |
 
 ## Etapas 3 e 4: plano e cenários
 
@@ -155,7 +155,7 @@ Card: NS-051. O estudante encerra o retorno, e a sessão passa para a etapa `fee
    - `descobertas_pct`: o percentual de informações descobertas, `null` se o caso não tinha nenhuma;
    - `conduta_esperada` e `conduta_escolhida`: `plano` ou `encaminhamento`.
 6. **Quem calcula o quê:** o LLM só escolhe o nível de cada critério e acha as informações reveladas. Os pontos (peso × fração do nível), a nota, o percentual e o nível do critério 4 (informações omitidas) saem das contas do backend. Os critérios e os pesos vêm dos arquivos de `content/rubricas/`.
-7. Sessão encaminhada (ADR-006): a avaliação usa a rubrica do encaminhamento, com a conduta e o motivo, sem plano nem cenários.
+7. Sessão encaminhada (ADR-006): a avaliação usa a rubrica do perfil do caso, como em qualquer sessão, e recebe como conduta o encaminhamento e o motivo, sem plano nem cenários.
 
 | `codigo` | Status | Quando | O que o front exibe |
 |---|---|---|---|

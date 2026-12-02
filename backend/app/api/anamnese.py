@@ -1,15 +1,16 @@
 # etapas 2 e 5: conversa com o paciente simulado (NS-020, NS-050)
-# a fala vai inteira num trecho so; a NS-070 quebra em varios
+# a fala chega em trechos, assim que o llm escreve (NS-070)
 import html
 import logging
-from collections.abc import Iterable
+import time
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, Field, StrictInt
+from pydantic import BaseModel, StrictInt
 from sqlalchemy.orm import Session
 
 from app.api.auth import UsuarioAtual
@@ -22,6 +23,7 @@ from app.llm.cliente import (
     LLMIndisponivelError,
     SaidaInvalidaError,
     gerar,
+    transmitir,
 )
 from app.llm.retorno import contexto_retorno
 from app.schemas.api import (
@@ -48,19 +50,15 @@ router = APIRouter(
 )
 
 PROMPTS = Path(__file__).parents[1] / "llm" / "prompts"
-PROMPT = PROMPTS / "paciente-v2.md"
+PROMPT = PROMPTS / "paciente-v3.md"
 PROMPT_GATILHOS = PROMPTS / "gatilhos-v1.md"
-PROMPT_RETORNO = PROMPTS / "retorno-v1.md"
+PROMPT_RETORNO = PROMPTS / "retorno-v2.md"
+# segundos por tentativa; o normal e ~1,3 s, e o gemini as vezes trava 30 s ou mais
+TIMEOUT_GATILHOS = 8
 # etapas em que o estudante conversa com o paciente
 CONVERSAS = (Etapa.ANAMNESE, Etapa.RETORNO)
 
 Banco = Annotated[Session, Depends(obter_sessao)]
-
-
-class Fala(BaseModel):
-    """fala do paciente."""
-
-    texto: str = Field(min_length=1)
 
 
 class Gatilhos(BaseModel):
@@ -85,12 +83,13 @@ def marcar(autor: str, texto: str) -> str:
     return f"<{tag}>{html.escape(texto, quote=False)}</{tag}>"
 
 
-def gatilhos_acionados(
+def gatilhos_acionados(  # noqa: PLR0913, PLR0917  o prazo do turno vem da rota
     db: Session,
     paciente: FichaPaciente,
     entrada: str,
     sessao_id: UUID | None = None,
     modelo: str | None = None,
+    timeout: float | None = None,
 ) -> list[int]:
     """posicoes das omissoes que a conversa ja acionou.
 
@@ -104,6 +103,7 @@ def gatilhos_acionados(
         entrada: a conversa, ja entre as tags.
         sessao_id: sessao do estudante, quando houver.
         modelo: modelo a usar; vazio usa o LLM_MODELO.
+        timeout: prazo de relogio por tentativa; vazio espera sem prazo.
 
     Returns:
         indices, na lista de omissoes, dos gatilhos acionados.
@@ -120,10 +120,11 @@ def gatilhos_acionados(
         sessao_id=sessao_id,
         modelo=modelo,
         cache=sessao_id is not None,
+        timeout=timeout,
     ).acionados
 
 
-def responder(  # noqa: PLR0913  o retorno acrescenta um argumento
+def falar(  # noqa: PLR0913  o retorno acrescenta um argumento
     db: Session,
     paciente: FichaPaciente,
     historico: list[modelos.Mensagem],
@@ -131,8 +132,8 @@ def responder(  # noqa: PLR0913  o retorno acrescenta um argumento
     sessao_id: UUID | None = None,
     *,
     retorno: tuple[list[modelos.Mensagem], str] | None = None,
-) -> str:
-    """fala do paciente para a pergunta; o eval chama direto, sem a rota.
+) -> Iterator[str]:
+    """fala do paciente para a pergunta, em pedacos.
 
     So a parte do paciente entra no prompt: restricoes e gabarito nem chegam
     ao llm, entao nao tem como vazarem. Das omissoes, so entram as que a
@@ -147,8 +148,8 @@ def responder(  # noqa: PLR0913  o retorno acrescenta um argumento
         retorno: no retorno (NS-050), as falas da anamnese e o que o paciente
             viveu desde ela (llm/retorno.py); None na anamnese.
 
-    Returns:
-        texto da fala.
+    Yields:
+        pedacos da fala, em ordem.
     """
     conversa = [marcar(m.autor, m.texto) for m in historico]
     conversa.append(marcar("estudante", pergunta))
@@ -162,17 +163,32 @@ def responder(  # noqa: PLR0913  o retorno acrescenta um argumento
         prompt = PROMPT_RETORNO.read_text(encoding="utf-8")
         contexto = desde + "\n\n## Sua ficha\n"
     entrada = "\n".join(conversa)
-    acionados = gatilhos_acionados(db, paciente, entrada, sessao_id)
+    acionados = gatilhos_acionados(
+        db, paciente, entrada, sessao_id, timeout=TIMEOUT_GATILHOS
+    )
     omissoes = [o for i, o in enumerate(paciente.omissoes) if i in acionados]
     ficha = paciente.model_copy(update={"omissoes": omissoes})
-    return gerar(
+    yield from transmitir(
         db,
         tarefa="paciente" if retorno is None else "retorno",
-        schema=Fala,
         entrada=entrada,
         instrucao=prompt + contexto + ficha.model_dump_json(indent=2),
         sessao_id=sessao_id,
-    ).texto
+    )
+
+
+def responder(
+    db: Session,
+    paciente: FichaPaciente,
+    historico: list[modelos.Mensagem],
+    pergunta: str,
+) -> str:
+    """fala inteira; o eval chama direto, sem a rota nem a sessao.
+
+    Returns:
+        texto da fala.
+    """
+    return "".join(falar(db, paciente, historico, pergunta)).strip()
 
 
 def buscar_sessao(sessao_id: str, db: Banco, usuario: UsuarioAtual) -> modelos.Sessao:
@@ -234,6 +250,31 @@ def ler_sessao(sessao: SessaoAtual) -> Sessao:
     return para_api(sessao)
 
 
+def _falar_na_etapa(
+    db: Session,
+    sessao: modelos.Sessao,
+    paciente: FichaPaciente,
+    falas: list[modelos.Mensagem],
+    pergunta: str,
+) -> Iterator[str]:
+    """fala da etapa atual, com o tempo ate o primeiro pedaco no log.
+
+    Yields:
+        pedacos da fala, em ordem.
+    """
+    inicio, retorno = time.perf_counter(), None
+    if sessao.etapa == Etapa.RETORNO:
+        anamnese = [m for m in sessao.mensagens if m.etapa == Etapa.ANAMNESE]
+        retorno = (anamnese, contexto_retorno(sessao))
+    pedacos = falar(db, paciente, falas, pergunta, sessao.id, retorno=retorno)
+    primeiro = next(pedacos)  # transmitir garante ao menos um pedaco
+    # meta da NS-070: primeiro trecho em ate 3 s
+    ms = (time.perf_counter() - inicio) * 1000
+    logger.info("primeiro trecho em %.0f ms na sessao %s", ms, sessao.id)
+    yield primeiro
+    yield from pedacos
+
+
 @router.post(
     "/sessoes/{sessao_id}/mensagens",
     response_class=EventSourceResponse,
@@ -257,6 +298,9 @@ def enviar_mensagem(
 
     Yields:
         eventos do stream.
+
+    Raises:
+        GeneratorExit: o estudante fechou o stream antes do fim.
     """
     paciente = FichaPaciente.model_validate(sessao.ficha["paciente"])
     # trava a sessao ate o commit: o turno seguinte espera e ve este no historico
@@ -281,12 +325,15 @@ def enviar_mensagem(
         yield ServerSentEvent(event="trecho", data=Trecho(texto=texto))
         yield ServerSentEvent(event="fim", data=Fim(mensagem_id=str(fala_id)))
         return
+    pedacos = []
     try:
-        retorno = None
-        if etapa == Etapa.RETORNO:
-            anamnese = [m for m in sessao.mensagens if m.etapa == Etapa.ANAMNESE]
-            retorno = (anamnese, contexto_retorno(sessao))
-        texto = responder(db, paciente, falas, dados.texto, sessao.id, retorno=retorno)
+        for pedaco in _falar_na_etapa(db, sessao, paciente, falas, dados.texto):
+            pedacos.append(pedaco)
+            yield ServerSentEvent(event="trecho", data=Trecho(texto=pedaco))
+    except GeneratorExit:
+        # o estudante saiu no meio: so os tokens ficam, a fala nao entra
+        db.commit()
+        raise
     except (SaidaInvalidaError, LLMIndisponivelError):
         db.commit()  # guarda os tokens; a pergunta nao entra, o front reenvia
         erro = Erro(
@@ -302,10 +349,10 @@ def enviar_mensagem(
         yield ServerSentEvent(event="erro", data=erro)
         return
     pergunta = modelos.Mensagem(etapa=etapa, autor="estudante", texto=dados.texto)
+    texto = "".join(pedacos).strip()
     fala = modelos.Mensagem(etapa=etapa, autor="paciente", texto=texto)
     sessao.mensagens += [pergunta, fala]
-    db.commit()
-    yield ServerSentEvent(event="trecho", data=Trecho(texto=texto))
+    db.commit()  # so depois do ultimo trecho: stream cortado nao grava nada
     yield ServerSentEvent(event="fim", data=Fim(mensagem_id=str(fala.id)))
 
 

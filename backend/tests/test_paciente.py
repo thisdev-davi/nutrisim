@@ -29,7 +29,7 @@ def responder(monkeypatch, gatilhos: str, pergunta: str = "Bebe no fim de semana
     Returns:
         argumentos das chamadas: a dos gatilhos e a do paciente.
     """
-    fala = json.dumps({"texto": "Umas latinhas."})
+    fala = "Umas latinhas."  # texto puro, em stream (NS-070)
     chamadas = provedor_falso(monkeypatch, [gatilhos, fala])
     assert anamnese.responder(BancoFalso(), PACIENTE, [], pergunta) == "Umas latinhas."
     return chamadas
@@ -73,7 +73,7 @@ def test_omissao_revelada_continua_no_prompt_nos_turnos_seguintes(monkeypatch):
         modelos.Mensagem(autor="estudante", texto="Bebe no fim de semana?"),
         modelos.Mensagem(autor="paciente", texto="Umas cervejas no sabado."),
     ]
-    fala = json.dumps({"texto": "Pouco."})
+    fala = "Pouco."
     chamadas = provedor_falso(monkeypatch, [acionados(2), fala])
     anamnese.responder(BancoFalso(), PACIENTE, historico, "E de cafe, toma muito?")
 

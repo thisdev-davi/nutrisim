@@ -1,7 +1,9 @@
 import json
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
+from google.genai._gaos.lib.compat_errors import APIConnectionError  # noqa: PLC2701
 from pydantic import BaseModel
 
 from app.api import anamnese
@@ -9,7 +11,7 @@ from app.db.modelos import ChamadaLLM
 from app.llm import cliente
 from app.main import app
 from app.schemas.ficha import FichaPaciente
-from tests.test_anamnese import NENHUM, fala
+from tests.test_anamnese import NENHUM, eventos, fala, texto_do_stream
 from tests.test_cliente_llm import provedor_falso
 from tests.test_ficha import EXEMPLO
 
@@ -133,18 +135,19 @@ def test_cache_tem_tamanho_maximo(monkeypatch, banco):
 @pytest.mark.usefixtures("usuario", "banco")
 def test_reenvio_depois_de_falha_do_paciente_reaproveita_os_gatilhos(monkeypatch):
     """o paciente falha, o estudante reenvia: os gatilhos nao gastam outra chamada."""
-    ruim = ["nao e json"] * cliente.TENTATIVAS
+    queda = APIConnectionError(request=httpx.Request("POST", "x"))
     chamadas = provedor_falso(
-        monkeypatch, [EXEMPLO, NENHUM, *ruim, fala("Uso tempero pronto.")]
+        monkeypatch, [EXEMPLO, NENHUM, [queda], fala("Uso tempero pronto.")]
     )
     sessao = client.post("/api/sessoes", json=NOVA).json()
     url = f"/api/sessoes/{sessao['id']}/mensagens"
 
     assert "paciente_indisponivel" in client.post(url, json={"texto": "Tempera?"}).text
-    assert "Uso tempero pronto." in client.post(url, json={"texto": "Tempera?"}).text
+    resposta = client.post(url, json={"texto": "Tempera?"})
+    assert texto_do_stream(eventos(resposta)) == "Uso tempero pronto."
 
-    # caso + gatilhos + 3 tentativas do paciente + paciente: o 2o gatilho veio do cache
-    assert len(chamadas) == 1 + 1 + cliente.TENTATIVAS + 1
+    # caso + gatilhos + paciente que caiu + paciente: o 2o gatilho veio do cache
+    assert len(chamadas) == 4  # noqa: PLR2004
 
 
 @pytest.mark.usefixtures("banco")
