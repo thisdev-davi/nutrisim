@@ -78,6 +78,10 @@ def registrar_uso(  # noqa: PLR0913
 def _cliente() -> genai.Client:
     # le GEMINI_API_KEY do ambiente; o padrao do sdk (3 retentativas) segurava
     # o estudante ~2 min com o gemini sobrecarregado
+    if os.environ.get("LLM_FALSO") == "1":  # e2e sem gemini (NS-060)
+        from app.llm.falso import CLIENTE  # noqa: PLC0415
+
+        return CLIENTE
     retentativa = types.HttpRetryOptions(attempts=1)
     return genai.Client(http_options=types.HttpOptions(retry_options=retentativa))
 

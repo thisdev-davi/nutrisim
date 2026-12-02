@@ -26,6 +26,7 @@ A documentação interativa da API (OpenAPI) fica em `http://localhost:8000/docs
 | `LLM_MODELO_JUIZ` | modelo do Gemini usado só pelo juiz do eval; precisa ser diferente de `LLM_MODELO` (ADR-005); nunca fixado no código | – |
 | `LLM_MODELO_ESTUDANTE` | modelo do Gemini do estudante simulado do eval (`--estudante llm`); vazia, usa o `LLM_MODELO_JUIZ` | – |
 | `LIMITE_LLM_POR_MINUTO` | pedidos por minuto, por estudante, nas rotas que chamam o LLM; acima disso a API responde `429` (NS-059) | 6 |
+| `LLM_FALSO` | `1` troca o Gemini por respostas fixas (`app/llm/falso.py`), só para o e2e (NS-060); nunca em produção | – |
 
 ## Contrato da API
 
