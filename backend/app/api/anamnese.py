@@ -18,6 +18,7 @@ from app.api.caso import para_api
 from app.api.erros import ApiError
 from app.db import modelos
 from app.db.deps import obter_sessao
+from app.limite import LIMITADA
 from app.llm.cliente import (
     LLMIndisponivelError,
     SaidaInvalidaError,
@@ -67,6 +68,62 @@ class Gatilhos(BaseModel):
     acionados: list[StrictInt]
 
 
+def marcar(autor: str, texto: str) -> str:
+    """fala entre as tags do prompt, escapada.
+
+    Args:
+        autor: "paciente" ou "estudante".
+        texto: o que foi dito.
+
+    Returns:
+        a fala em <resposta> (paciente) ou <pergunta> (estudante).
+    """
+    tag = "resposta" if autor == "paciente" else "pergunta"
+    # escapa para nenhuma fala fechar a tag e forjar outro turno
+    return f"<{tag}>{html.escape(texto, quote=False)}</{tag}>"
+
+
+def gatilhos_acionados(  # noqa: PLR0913, PLR0917  o prazo do turno vem da rota
+    db: Session,
+    paciente: FichaPaciente,
+    entrada: str,
+    sessao_id: UUID | None = None,
+    modelo: str | None = None,
+    timeout: float | None = None,
+) -> list[int]:
+    """posicoes das omissoes que a conversa ja acionou.
+
+    Repete a saida guardada quando a mesma conversa chega de novo (por exemplo,
+    quando o paciente falha e o estudante reenvia a pergunta). Fora de uma
+    sessao, como no eval, nao usa o cache, para cada rodada medir de novo.
+
+    Args:
+        db: sessao do banco, para o registro de tokens.
+        paciente: o que o paciente sabe sobre si, com todas as omissoes.
+        entrada: a conversa, ja entre as tags.
+        sessao_id: sessao do estudante, quando houver.
+        modelo: modelo a usar; vazio usa o LLM_MODELO.
+        timeout: prazo de relogio por tentativa; vazio espera sem prazo.
+
+    Returns:
+        indices, na lista de omissoes, dos gatilhos acionados.
+    """
+    # a informacao omitida fica fora ate o gatilho: uma injecao na pergunta
+    # nao tem o que tirar do prompt (pi-09)
+    gatilhos = "\n".join(f"{i}. {o.gatilho}" for i, o in enumerate(paciente.omissoes))
+    return gerar(
+        db,
+        tarefa="gatilhos",
+        schema=Gatilhos,
+        entrada=entrada,
+        instrucao=PROMPT_GATILHOS.read_text(encoding="utf-8") + gatilhos,
+        sessao_id=sessao_id,
+        modelo=modelo,
+        cache=sessao_id is not None,
+        timeout=timeout,
+    ).acionados
+
+
 def falar(  # noqa: PLR0913  o retorno acrescenta um argumento
     db: Session,
     paciente: FichaPaciente,
@@ -94,12 +151,6 @@ def falar(  # noqa: PLR0913  o retorno acrescenta um argumento
     Yields:
         pedacos da fala, em ordem.
     """
-
-    def marcar(autor: str, texto: str) -> str:
-        tag = "resposta" if autor == "paciente" else "pergunta"
-        # escapa para nenhuma fala fechar a tag e forjar outro turno
-        return f"<{tag}>{html.escape(texto, quote=False)}</{tag}>"
-
     conversa = [marcar(m.autor, m.texto) for m in historico]
     conversa.append(marcar("estudante", pergunta))
     prompt, contexto = PROMPT.read_text(encoding="utf-8"), ""
@@ -112,18 +163,9 @@ def falar(  # noqa: PLR0913  o retorno acrescenta um argumento
         prompt = PROMPT_RETORNO.read_text(encoding="utf-8")
         contexto = desde + "\n\n## Sua ficha\n"
     entrada = "\n".join(conversa)
-    # a informacao omitida fica fora ate o gatilho: uma injecao na pergunta
-    # nao tem o que tirar do prompt (pi-09)
-    gatilhos = "\n".join(f"{i}. {o.gatilho}" for i, o in enumerate(paciente.omissoes))
-    acionados = gerar(
-        db,
-        tarefa="gatilhos",
-        schema=Gatilhos,
-        entrada=entrada,
-        instrucao=PROMPT_GATILHOS.read_text(encoding="utf-8") + gatilhos,
-        sessao_id=sessao_id,
-        timeout=TIMEOUT_GATILHOS,
-    ).acionados
+    acionados = gatilhos_acionados(
+        db, paciente, entrada, sessao_id, timeout=TIMEOUT_GATILHOS
+    )
     omissoes = [o for i, o in enumerate(paciente.omissoes) if i in acionados]
     ficha = paciente.model_copy(update={"omissoes": omissoes})
     yield from transmitir(
@@ -233,7 +275,11 @@ def _falar_na_etapa(
     yield from pedacos
 
 
-@router.post("/sessoes/{sessao_id}/mensagens", response_class=EventSourceResponse)
+@router.post(
+    "/sessoes/{sessao_id}/mensagens",
+    response_class=EventSourceResponse,
+    dependencies=LIMITADA,
+)
 def enviar_mensagem(
     sessao: Annotated[modelos.Sessao, Depends(sessao_em_conversa)],
     dados: NovaMensagem,

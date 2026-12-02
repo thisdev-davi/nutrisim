@@ -1,5 +1,9 @@
 # cliente do llm (NS-018): saida estruturada validada e tokens registrados
+import hashlib
 import os
+import threading
+import time
+from collections import OrderedDict
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from functools import cache
@@ -30,6 +34,15 @@ TIMEOUT_STREAM = 30
 PRAZO_PRIMEIRO_TEXTO = 6
 
 T = TypeVar("T", bound=BaseModel)
+
+# cache de respostas validas (NS-059): so para a mesma entrada, o mesmo prompt e
+# o mesmo modelo. Quem pede (cache=True) so repete o que a sessao ja decidiu.
+# ponytail: em memoria, por processo; reinicio ou varias instancias zeram
+CACHE_TTL = 3600  # segundos
+CACHE_MAX = 256
+_cache: OrderedDict[str, tuple[float, str]] = OrderedDict()
+_trava_cache = threading.Lock()
+agora = time.monotonic  # os testes trocam por um relogio manual
 
 
 class SaidaInvalidaError(Exception):
@@ -98,6 +111,34 @@ def _no_prazo(timeout: float | None, **pedido: Any) -> Any:  # noqa: ANN401
     return _PRAZOS.submit(_cliente().interactions.create, **pedido).result(timeout)
 
 
+def _chave(modelo: str, schema: type[BaseModel], instrucao: str, entrada: str) -> str:
+    # hash do que define a resposta: modelo, schema, prompt e entrada
+    partes = (modelo, schema.__qualname__, instrucao, entrada)
+    return hashlib.sha256("\0".join(partes).encode()).hexdigest()
+
+
+def _do_cache(chave: str) -> str | None:
+    # saida guardada e ainda dentro do prazo, ou None
+    with _trava_cache:
+        achado = _cache.get(chave)
+        if achado is None:
+            return None
+        if agora() - achado[0] >= CACHE_TTL:
+            del _cache[chave]
+            return None
+        _cache.move_to_end(chave)
+        return achado[1]
+
+
+def _guardar(chave: str, saida: str) -> None:
+    """guarda a saida; passando do maximo, sai a mais antiga."""
+    with _trava_cache:
+        _cache[chave] = (agora(), saida)
+        _cache.move_to_end(chave)
+        while len(_cache) > CACHE_MAX:
+            _cache.popitem(last=False)
+
+
 def gerar(  # noqa: PLR0913
     db: Session,
     *,
@@ -108,6 +149,7 @@ def gerar(  # noqa: PLR0913
     sessao_id: UUID | None = None,
     modelo: str | None = None,
     timeout: float | None = None,
+    cache: bool = False,
 ) -> T:
     """pede ao llm uma saida no schema e valida com pydantic.
 
@@ -124,6 +166,9 @@ def gerar(  # noqa: PLR0913
             LLM_MODELO_JUIZ).
         timeout: prazo de relogio por tentativa, em segundos; estourou, tenta
             de novo. Vazio espera o provedor sem prazo.
+        cache: devolve a saida guardada quando modelo, schema, prompt e entrada
+            sao os mesmos de uma chamada que ja deu certo, sem chamar o llm nem
+            gastar tokens. So vale para tarefas em que repetir e correto.
 
     Returns:
         saida validada.
@@ -135,6 +180,12 @@ def gerar(  # noqa: PLR0913
     """
     modelo = modelo or os.environ["LLM_MODELO"]
     erro: Exception | None = None
+    chave = _chave(modelo, schema, instrucao, entrada) if cache else ""
+    if cache and (guardada := _do_cache(chave)) is not None:
+        try:
+            return schema.model_validate_json(guardada)
+        except ValidationError:
+            pass  # schema mudou desde que guardou: chama de novo
     for tentativa in range(1, TENTATIVAS + 1):
         try:
             resposta = _no_prazo(
@@ -164,9 +215,13 @@ def gerar(  # noqa: PLR0913
             sessao_id=sessao_id,
         )
         try:
-            return schema.model_validate_json(resposta.output_text or "")
+            saida = schema.model_validate_json(resposta.output_text or "")
         except ValidationError as e:
             erro = e
+            continue
+        if cache:
+            _guardar(chave, resposta.output_text)
+        return saida
     if isinstance(erro, TimeoutError):
         raise LLMIndisponivelError(f"{tarefa}: timeout em {TENTATIVAS} tentativas")
     raise SaidaInvalidaError(

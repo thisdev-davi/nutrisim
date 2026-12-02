@@ -13,6 +13,7 @@ from app.api.auth import UsuarioAtual
 from app.api.erros import ApiError
 from app.db import modelos
 from app.db.deps import obter_sessao
+from app.limite import LIMITADA
 from app.llm.cliente import LLMIndisponivelError, SaidaInvalidaError, gerar
 from app.motor.energia import Sexo
 from app.schemas.api import (
@@ -196,7 +197,7 @@ def gerar_ficha(db: Session, dados: NovaSessao) -> Ficha:
 
 
 # def e nao async: o gerar bloqueia, entao roda no threadpool
-@router.post("/sessoes", status_code=201)
+@router.post("/sessoes", status_code=201, dependencies=LIMITADA)
 def criar_sessao(
     dados: NovaSessao,
     db: Annotated[Session, Depends(obter_sessao)],
@@ -232,6 +233,12 @@ def criar_sessao(
         etapa=Etapa.ANAMNESE,
         ficha=ficha.model_dump(mode="json"),
     )
+    # os tokens do caso foram gravados antes de a sessao existir: depois de a
+    # sessao entrar, apontam para ela e entram na conta da consulta (NS-059)
+    do_caso = [o for o in db.new if isinstance(o, modelos.ChamadaLLM)]
     db.add(linha)
+    db.flush()
+    for chamada in do_caso:
+        chamada.sessao_id = linha.id
     db.commit()
     return para_api(linha)

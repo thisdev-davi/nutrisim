@@ -155,3 +155,23 @@ def test_erro_4xx_do_provedor_continua_500(monkeypatch):
     provedor_com_erro(monkeypatch, BadRequestError, 400)
     resposta = client.post("/api/sessoes", json=NOVA)
     assert resposta.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+
+
+def test_tokens_do_caso_entram_na_conta_da_sessao(monkeypatch, banco):
+    """o caso e gerado antes da sessao existir; depois, a chamada aponta para ela."""
+    provedor_falso(monkeypatch, [EXEMPLO])
+    criada = client.post("/api/sessoes", json=NOVA).json()
+
+    (chamada,) = [o for o in banco.objetos if isinstance(o, ChamadaLLM)]
+    assert chamada.tarefa == "caso"
+    assert str(chamada.sessao_id) == criada["id"]
+
+
+def test_caso_que_falhou_guarda_tokens_sem_sessao(monkeypatch, banco):
+    """sem sessao criada, as tentativas ficam sem dono, so para a conta de tokens."""
+    provedor_falso(monkeypatch, ["nao e json"] * cliente.TENTATIVAS)
+    assert client.post("/api/sessoes", json=NOVA).status_code == 503  # noqa: PLR2004
+
+    chamadas = [o for o in banco.objetos if isinstance(o, ChamadaLLM)]
+    assert len(chamadas) == cliente.TENTATIVAS
+    assert all(c.sessao_id is None for c in chamadas)
