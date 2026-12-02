@@ -1,9 +1,7 @@
-from contextlib import closing
+import time
 from types import SimpleNamespace
 
-import httpx
 import pytest
-from google.genai._gaos.lib.compat_errors import APITimeoutError  # noqa: PLC2701
 from pydantic import BaseModel
 
 from app.llm import cliente
@@ -52,7 +50,7 @@ def em_stream(texto, uso=USO):
         fim = SimpleNamespace(usage=uso)
         yield SimpleNamespace(event_type="interaction.completed", interaction=fim)
 
-    return closing(eventos())  # o with do sdk fecha o stream
+    return eventos()  # como o stream do sdk: iteravel e com close()
 
 
 def provedor_falso(monkeypatch, textos, uso=USO):
@@ -159,9 +157,7 @@ def test_stream_com_evento_de_erro_e_provedor_indisponivel(monkeypatch):
     def create(**_):
         yield SimpleNamespace(event_type="error")
 
-    falso = SimpleNamespace(
-        interactions=SimpleNamespace(create=lambda **k: closing(create(**k)))
-    )
+    falso = SimpleNamespace(interactions=SimpleNamespace(create=create))
     monkeypatch.setattr(cliente, "_cliente", lambda: falso)
     monkeypatch.setenv("LLM_MODELO", "modelo-teste")
     with pytest.raises(cliente.LLMIndisponivelError):
@@ -179,7 +175,7 @@ def provedor_que_trava(monkeypatch, travadas: int):
     def create(**kwargs):
         chamadas.append(kwargs)
         if len(chamadas) <= travadas:
-            raise APITimeoutError(request=httpx.Request("POST", "x"))
+            time.sleep(0.2)  # passa do prazo de 0,05 s do teste
         return SimpleNamespace(output_text='{"nota": 7}', usage=USO)
 
     falso = SimpleNamespace(interactions=SimpleNamespace(create=create))
@@ -195,7 +191,7 @@ def gerar_com_timeout(db):
         saida validada.
     """
     return cliente.gerar(
-        db, tarefa="gatilhos", schema=Saida, entrada="e", instrucao="i", timeout=8
+        db, tarefa="gatilhos", schema=Saida, entrada="e", instrucao="i", timeout=0.05
     )
 
 
@@ -204,7 +200,8 @@ def test_timeout_tenta_de_novo_quando_ha_limite(monkeypatch):
     chamadas = provedor_que_trava(monkeypatch, travadas=1)
     db = BancoFalso()
     assert gerar_com_timeout(db).nota == 7  # noqa: PLR2004
-    assert [c["timeout"] for c in chamadas] == [8, 8]
+    assert len(chamadas) == 2  # noqa: PLR2004
+    assert "timeout" not in chamadas[0]  # o prazo e de relogio, nao do httpx
     assert len(db) == 1  # so a chamada que respondeu tem tokens
 
 
@@ -215,10 +212,18 @@ def test_timeout_em_todas_as_tentativas_e_provedor_indisponivel(monkeypatch):
         gerar_com_timeout(BancoFalso())
 
 
-def test_timeout_sem_limite_nao_tenta_de_novo(monkeypatch):
-    """sem timeout pedido, vale o padrao do sdk e a falha sai na hora."""
-    chamadas = provedor_que_trava(monkeypatch, travadas=1)
-    with pytest.raises(cliente.LLMIndisponivelError):
-        gerar(BancoFalso())
-    assert len(chamadas) == 1
-    assert "timeout" not in chamadas[0]
+def test_stream_travado_antes_do_primeiro_texto_tenta_de_novo(monkeypatch):
+    """passou do prazo sem texto: abre outro stream, e o estudante ve so esse."""
+    chamadas = provedor_falso(monkeypatch, ["Travou.", "Respondeu."])
+    criar = cliente._cliente().interactions.create
+
+    def create(**kwargs):
+        eventos = criar(**kwargs)
+        if len(chamadas) == 1:  # a primeira demora mais que o prazo do teste
+            time.sleep(0.2)
+        return eventos
+
+    monkeypatch.setattr(cliente._cliente().interactions, "create", create)
+    monkeypatch.setattr(cliente, "PRAZO_PRIMEIRO_TEXTO", 0.05)
+    assert "".join(transmitir(BancoFalso())) == "Respondeu."
+    assert len(chamadas) == 2  # noqa: PLR2004
