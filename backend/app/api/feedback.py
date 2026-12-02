@@ -5,6 +5,7 @@ from fastapi import APIRouter
 
 from app.api.anamnese import Banco, SessaoAtual
 from app.api.erros import ApiError
+from app.limite import LIMITADA
 from app.llm.avaliacao import avaliar
 from app.llm.cliente import LLMIndisponivelError, SaidaInvalidaError
 from app.schemas.api import Avaliacao, Etapa, RespostaErro
@@ -22,7 +23,7 @@ router = APIRouter(
 
 
 # def e nao async: o llm bloqueia, entao roda no threadpool
-@router.post("/sessoes/{sessao_id}/retorno/encerrar")
+@router.post("/sessoes/{sessao_id}/retorno/encerrar", dependencies=LIMITADA)
 def encerrar_retorno(sessao: SessaoAtual, db: Banco) -> Avaliacao:
     """fecha o retorno, avalia pela rubrica e conclui a sessao.
 

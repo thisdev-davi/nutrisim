@@ -25,6 +25,8 @@ A documentação interativa da API (OpenAPI) fica em `http://localhost:8000/docs
 | `LLM_MODELO` | modelo do Gemini usado pelo produto (por exemplo, `gemini-3.8-flash`); nunca fixado no código | – |
 | `LLM_MODELO_JUIZ` | modelo do Gemini usado só pelo juiz do eval; precisa ser diferente de `LLM_MODELO` (ADR-005); nunca fixado no código | – |
 | `LLM_MODELO_ESTUDANTE` | modelo do Gemini do estudante simulado do eval (`--estudante llm`); vazia, usa o `LLM_MODELO_JUIZ` | – |
+| `LLM_MODELO_SIMPLES` | modelo das tarefas simples (a etapa de gatilhos da anamnese); vazia, usa o `LLM_MODELO` (NS-059) | `LLM_MODELO` |
+| `LIMITE_LLM_POR_MINUTO` | pedidos por minuto, por estudante, nas rotas que chamam o LLM; acima disso a API responde `429` (NS-059) | 6 |
 
 ## Contrato da API
 
@@ -76,6 +78,19 @@ Para importar ou atualizar a base TACO, execute a partir de `backend/`:
 ```sh
 uv run --env-file .env python -m scripts.importar_taco
 ```
+
+## Custo e uso do LLM (NS-059)
+
+- **Limite por usuário:** `POST /api/sessoes`, `/mensagens`, `/cenarios` e `/retorno/encerrar` aceitam até `LIMITE_LLM_POR_MINUTO` pedidos por minuto por estudante (padrão 6). Acima disso a API responde `429 limite_excedido`, com o tempo de espera no cabeçalho `Retry-After`. O limite fica em memória (`app/limite.py`), então vale por instância da API.
+- **Cache:** a etapa de gatilhos repete a saída guardada quando a mesma conversa chega de novo, por exemplo quando o paciente falha e o estudante reenvia a pergunta (`app/llm/cliente.py`, argumento `cache`). A chave é o hash de modelo, prompt e conversa; guarda só a saída validada, por 1 hora e até 256 entradas. O eval não usa o cache.
+- **Modelo menor:** `LLM_MODELO_SIMPLES` troca só o modelo dos gatilhos. A comparação entre modelos está em `docs/governanca.md` (seção 4.4) e se reproduz com `uv run --env-file .env python -m app.eval.gatilhos --modelos <modelo-a> <modelo-b>`.
+- **Tokens por sessão:** a equipe vê o consumo de cada sessão e a média das concluídas com:
+
+```sh
+uv run --env-file .env python -m scripts.tokens_por_sessao
+```
+
+O relatório lê só a tabela `chamadas_llm` e mostra números (sessão, perfil, etapa e tokens), sem texto de conversa nem dados do estudante.
 
 ## Como testar
 
