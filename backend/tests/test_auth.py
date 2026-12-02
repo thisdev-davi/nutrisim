@@ -156,11 +156,14 @@ def test_cadastro_com_email_repetido_da_409():
         {"nome": "   "},
         {"email": "nao-e-email"},
         {"senha": "curta"},
-        {"senha": "x" * 129},
+        {"senha": "1!" + "x" * 127},
+        {"senha": "sem-numero"},
+        {"senha": "semespecial1"},
+        {"senha": "com espaco 1"},
     ],
 )
 def test_cadastro_com_dados_invalidos_da_422(invalido):
-    """nome em branco, e-mail malformado e senha fora do tamanho sao barrados."""
+    """nome em branco, e-mail malformado e senha fora da regra sao barrados."""
     resposta = client.post("/api/auth/cadastro", json=ANA | invalido)
     assert resposta.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     assert resposta.json()["erro"]["codigo"] == "dados_invalidos"

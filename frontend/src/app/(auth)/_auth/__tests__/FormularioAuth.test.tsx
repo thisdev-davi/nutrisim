@@ -22,6 +22,19 @@ describe("FormularioAuth", () => {
     expect(cadastro).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["segredo#", "Inclua pelo menos um número."],
+    ["segredo12", "Inclua pelo menos um caractere especial, como ! ou #."],
+  ])("senha fraca %s diz o que falta", async (senha, mensagem) => {
+    const user = userEvent.setup();
+    render(<FormularioAuth modo="criar" />);
+
+    await user.type(screen.getByLabelText("Senha"), senha);
+    await user.tab();
+
+    expect(screen.getByText(mensagem)).toBeInTheDocument();
+  });
+
   it("e-mail ja cadastrado oferece entrar com ele", async () => {
     cadastro.mockRejectedValueOnce({ codigo: "email_em_uso", mensagem: "" });
     const user = userEvent.setup();
@@ -29,7 +42,7 @@ describe("FormularioAuth", () => {
 
     await user.type(screen.getByLabelText("Nome"), "Ana");
     await user.type(screen.getByLabelText("E-mail"), "ana@exemplo.com");
-    await user.type(screen.getByLabelText("Senha"), "12345678");
+    await user.type(screen.getByLabelText("Senha"), "segredo#1");
     await user.click(screen.getByRole("button", { name: "Criar conta e entrar" }));
 
     expect(await screen.findByRole("link", { name: "Entrar com este e-mail" })).toHaveAttribute("href", "/login?email=ana%40exemplo.com");
