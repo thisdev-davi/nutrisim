@@ -63,7 +63,8 @@ export function FeedbackTela({ sessaoId }: { sessaoId: string }) {
       <div className="px-4 py-2 md:px-8 md:py-4 border-b border-line">
         <Etapas atual={5} />
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 md:px-6 md:py-8">
+      {/* focavel: sem link dentro, so assim o teclado rola a area (axe scrollable-region-focusable) */}
+      <div tabIndex={0} role="region" aria-label="Feedback da consulta" className="flex-1 min-h-0 overflow-y-auto px-4 py-4 md:px-6 md:py-8 focus-visible:outline-offset-[-2px]">
         <div className="w-full max-w-[960px] mx-auto flex gap-10">
           <div className="flex-1 min-w-0 max-w-[720px] mx-auto flex flex-col gap-6">
             <div className="flex flex-wrap items-center gap-3">
