@@ -2,14 +2,16 @@
 
 O contrato vivo é o OpenAPI gerado pelo código: rode o backend e abra `http://localhost:8000/docs`. Lá ficam as rotas, os corpos e as respostas de cada endpoint (resumo no [`backend/README.md`](../backend/README.md#contrato-da-api)). Este arquivo cobre o que o OpenAPI não mostra: **como o frontend consome o stream do paciente** e **como exibe cada erro**.
 
-Card: NS-007. As etapas 1 (caso) e 2 (anamnese) estão construídas. As etapas 3 (plano) e 4 (cenários) já têm contrato, descrito [mais abaixo](#etapas-3-e-4-plano-e-cenários). A conversa da etapa 5 (retorno) está [em seguida](#etapa-5-consulta-de-retorno); o feedback da rubrica está [logo depois](#feedback-por-rubrica).
+Card: NS-007. Todas as etapas têm rota e contrato: caso e anamnese ([logo abaixo](#fluxo-das-etapas-1-e-2)), plano e cenários ([etapas 3 e 4](#etapas-3-e-4-plano-e-cenários)), retorno ([etapa 5](#etapa-5-consulta-de-retorno)), feedback da rubrica ([feedback](#feedback-por-rubrica)) e histórico ([histórico](#histórico-e-evolução)). As telas do retorno, do feedback e do histórico (NS-052 e NS-054) consomem essas rotas.
+
+**Em produção:** a API está em `https://nutrisim.onrender.com` (`GET /health` confere que está no ar) e o frontend, em `https://nutrisim-web.onrender.com`. O CORS libera só a origem do frontend.
 
 ## Regras gerais
 
 - Todas as rotas ficam sob `/api`. A URL do backend vem de variável de ambiente. Como as chamadas rodam no navegador, no Next.js ela precisa do prefixo `NEXT_PUBLIC_` (`NEXT_PUBLIC_BACK_END_API`, padrão `http://localhost:8000`).
 - **A ficha oculta nunca sai do backend.** O front só recebe o que o estudante pode ver do paciente (`nome`, `idade`, `queixa_principal`) e o histórico da conversa.
 - **Autenticação (NS-035):** `POST /api/auth/cadastro` e `POST /api/auth/login` devolvem `{"token", "usuario"}`. Todas as outras rotas sob `/api` exigem `Authorization: Bearer <token>`. Sem token, a resposta é `401` com `nao_autenticado`; com token expirado (8 horas) ou inválido, `401` com `token_invalido`, e o front volta para o login. Login errado é `401` com `credenciais_invalidas`, e e-mail já cadastrado é `409` com `email_em_uso`. A sessão de outro estudante responde `404`.
-- **LLM:** o `POST /api/sessoes` gera o caso e salva a sessão no banco (NS-019). O paciente responde com o LLM e o histórico fica salvo por sessão (NS-020). Até a NS-070, a fala chega inteira num único `trecho`.
+- **LLM:** o `POST /api/sessoes` gera o caso e salva a sessão no banco (NS-019). O paciente responde com o LLM e o histórico fica salvo por sessão (NS-020). Até a NS-070, a fala chega inteira num único `trecho`. As rotas que chamam o LLM (`POST /sessoes`, `/mensagens`, `/cenarios` e `/retorno/encerrar`) têm limite de pedidos por minuto por estudante ([`limite_excedido`](#como-exibir-cada-erro), NS-059).
 
 ## Fluxo das etapas 1 e 2
 
@@ -86,6 +88,7 @@ Toda resposta de erro, fora do stream, tem o formato `{"erro": {"codigo", "mensa
 | `dados_invalidos` | 422 | corpo fora do contrato (por exemplo, mensagem vazia ou acima de 2.000 caracteres) | bloqueie no formulário antes de enviar. Se chegar mesmo assim, é bug do front |
 | `caso_nao_gerado` | 503 | o LLM não devolveu uma ficha válida ou estava indisponível (sobrecarga, fora do ar) ao criar a sessão | a mensagem e um botão "Tentar de novo", reenviando o mesmo perfil e dificuldade |
 | `erro_interno` | 500 | falha inesperada no backend | a mensagem e um botão "Tentar de novo" |
+| `limite_excedido` | 429 | o estudante passou do limite de pedidos por minuto nas rotas que chamam o LLM (`POST /sessoes`, `/mensagens`, `/cenarios` e `/retorno/encerrar`); o cabeçalho `Retry-After` traz os segundos até liberar | a mensagem, o botão de enviar desabilitado até o fim da espera e "Tentar de novo" depois. Vale também antes do stream: chega como JSON comum, e não como evento `erro` |
 | `http_<status>` | outro | rota ou método inexistente | é bug do front: mensagem genérica |
 | `paciente_indisponivel` | – (evento `erro`) | o LLM estava indisponível ou não devolveu uma fala válida. A pergunta não é salva | a mensagem e "Tentar de novo", reenviando a mesma pergunta |
 | `stream_interrompido` | – | gerado pelo front quando a conexão cai. O backend segue até o fim e pode ter salvo a pergunta e a fala | a mensagem e "Tentar de novo", reenviando a mesma pergunta. Se ela já for a última pergunta salva, o backend devolve a fala gravada em `trecho` e `fim`, sem gerar outra nem duplicar o turno |

@@ -1,8 +1,8 @@
 # content
 
-Material didático que o NutriSim usa para avaliar as consultas: **rubricas** de avaliação e **roteiros** de anamnese. Tudo em Markdown, para que professores do curso de Nutrição revisem e editem sem conhecimento técnico.
+Material didático que o NutriSim usa para avaliar as consultas: **rubricas** de avaliação e **roteiros** de anamnese. Tudo em Markdown, para que a equipe revise e edite sem conhecimento técnico.
 
-**Responsáveis:** Arthur Pomarolli (organização), com revisão do professor de Nutrição.
+**Responsável:** Arthur Pomarolli.
 
 ## Estrutura
 
@@ -29,8 +29,6 @@ Cada arquivo começa com um cabeçalho de metadados (front matter). O sistema us
 tipo: rubrica            # rubrica | roteiro | perfis
 perfis: [adulto-hipertensao, adulto-diabetes]
 versao: 1
-revisado_por: Nome do(a) professor(a)
-revisado_em: 2026-11-10
 ---
 
 # Rubrica: adulto com hipertensão
@@ -43,10 +41,18 @@ revisado_em: 2026-11-10
 
 A avaliação por rubrica (NS-051) carrega as seções cujo `perfis` inclui o perfil do caso e as envia ao prompt de correção. É uma recuperação por **filtro de metadados**, sem banco vetorial, porque o volume de material é pequeno (ver ADR-004 em [`docs/decisoes.md`](../docs/decisoes.md)).
 
-## Como um professor edita
+## O que o código lê, e o que não pode mudar
+
+A avaliação por rubrica (NS-051) lê estes arquivos em tempo de execução, então uma edição vale na próxima publicação. Três regras mantêm o cálculo da nota funcionando:
+
+- **Título de critério:** cada critério é uma seção no formato `## 4. Nome do critério (peso 15)`. A nota usa o número, o nome e o peso lidos do título. Mudar um peso muda a nota sem tocar no código; quebrar o formato do título tira o critério da avaliação.
+- **Numeração:** os critérios somam 100 pontos entre `consulta.md` (1 a 5) e `plano.md` ou `encaminhamento.md` (6 a 9). O critério **4 (informações omitidas descobertas)** é calculado pelo sistema, que conta as omissões que o paciente revelou; o texto dele só orienta quem lê a rubrica.
+- **Perfis:** a lista `perfis` do cabeçalho decide quais arquivos entram em cada caso. Um perfil que não está em nenhum arquivo de rubrica não tem avaliação.
+
+## Como editar
 
 1. Abrir o arquivo no GitHub e clicar no ícone de lápis (*Edit this file*).
-2. Alterar o texto e atualizar `versao`, `revisado_por` e `revisado_em`.
+2. Alterar o texto e atualizar `versao`.
 3. Salvar em *Commit changes* e escolher "Create a new branch and start a pull request".
 
 A equipe revisa o PR e integra a mudança.

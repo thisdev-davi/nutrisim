@@ -1,9 +1,6 @@
 ---
 tipo: perfis
 versao: 1
-# pendente de validação do professor de Nutrição (NS-016)
-revisado_por:
-revisado_em:
 ---
 
 # Perfis do MVP e níveis de dificuldade

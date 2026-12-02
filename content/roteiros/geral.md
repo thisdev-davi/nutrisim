@@ -2,8 +2,6 @@
 tipo: roteiro
 perfis: [adulto-hipertensao, adulto-diabetes-tipo2, adulto-dislipidemia, idoso-baixa-ingestao, adulto-jovem-emagrecimento]
 versao: 1
-revisado_por:
-revisado_em:
 ---
 
 # Roteiro: o que toda anamnese investiga

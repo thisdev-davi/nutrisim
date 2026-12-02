@@ -38,7 +38,7 @@ Cada decisão importante fica registrada aqui, com contexto e consequências, pa
 **Consequências.**
 - (+) Os mesmos modelos Pydantic servem ao contrato da API, à validação do LLM e ao eval.
 - (−) São dois serviços para publicar e configurar, incluindo o CORS entre eles.
-- (−) O plano gratuito do Render hiberna quando fica sem uso, e o atraso da primeira requisição precisa ser medido e documentado (NS-058).
+- (−) O plano gratuito do Render hiberna quando fica sem uso, e a primeira requisição depois disso é lenta: medimos 32,7 s no backend e 18,6 s no frontend em 01/12/2026, contra a meta de 3 s (detalhes em [`limitacoes.md`](limitacoes.md)).
 
 ---
 
@@ -64,13 +64,13 @@ Cada decisão importante fica registrada aqui, com contexto e consequências, pa
 
 **Status:** aceita · **Data:** 18/09/2026
 
-**Contexto.** A avaliação por rubrica precisa de contexto: os critérios do curso de Nutrição e os roteiros de anamnese de cada perfil. Esse material é pequeno, fica em Markdown e é revisado por professores sem conhecimento técnico.
+**Contexto.** A avaliação por rubrica precisa de contexto: os critérios de avaliação e os roteiros de anamnese de cada perfil. Esse material é pequeno, fica em Markdown e é editado por pessoas sem conhecimento técnico.
 
 **Decisão.** Os arquivos de `content/` têm um cabeçalho de metadados com os perfis a que se aplicam. A avaliação carrega as seções do perfil do caso por filtro de metadados, sem embeddings nem banco vetorial.
 
 **Consequências.**
 - (+) A recuperação é simples, determinística e não exige infraestrutura extra.
-- (+) Os professores editam texto comum, e o histórico das revisões fica no Git.
+- (+) A equipe edita texto comum, e o histórico das revisões fica no Git.
 - (−) Se o material crescer além do contexto disponível, será preciso adotar busca por similaridade, registrada em uma nova ADR.
 
 ---
@@ -124,6 +124,80 @@ Cada decisão importante fica registrada aqui, com contexto e consequências, pa
 **Consequências.**
 - (+) A adesão baixa aproxima o peso da manutenção em vez de acelerar a perda.
 - (−) O GET é uma aproximação do consumo habitual. O recordatório é texto livre e não tem kcal; um paciente com consumo acima do GET perde menos peso do que o modelo mostra.
+
+---
+
+## ADR-008 — Autenticação própria, com senha em argon2id e token JWT
+
+**Status:** aceita · **Data:** 27/10/2026
+
+**Contexto.** Cada estudante precisa ver só as próprias sessões, e a ficha oculta de um caso nunca pode chegar a outra pessoa. O sistema guarda nome, e-mail e senha de um grupo pequeno de estudantes, sem integração com a conta da faculdade.
+
+**Decisão.**
+- Cadastro e login com nome, e-mail e senha. A senha é guardada só como hash **argon2id**.
+- O login devolve um **token JWT** válido por 8 horas, assinado com um segredo de pelo menos 32 bytes (`JWT_SECRET`). A API não sobe sem ele. O frontend guarda o token em cookie e o manda no cabeçalho `Authorization`, nunca na URL.
+- Todas as rotas da simulação exigem o token. A sessão de outro estudante responde **404**, e não 403, para não confirmar que o id existe.
+
+**Consequências.**
+- (+) Nenhum serviço externo e nenhum dado além do mínimo (LGPD).
+- (+) O isolamento por estudante vale em todas as rotas, porque a checagem fica numa dependência só.
+- (−) Não há recuperação de senha, e-mail de confirmação nem exclusão de conta pela interface. Quem perde a senha precisa falar com a equipe.
+- (−) O token não pode ser revogado antes de vencer.
+
+---
+
+## ADR-009 — A informação omitida só entra no prompt depois do gatilho
+
+**Status:** aceita · **Data:** 09/11/2026
+
+**Contexto.** Cada caso tem de 1 a 5 informações que o paciente só conta diante da pergunta certa (tempero pronto, embutidos, bebida). Quando a ficha inteira ia no prompt do paciente, uma injeção de prompt bem-sucedida podia fazer o paciente contar tudo de uma vez. Na rodada 1 do eval, uma instrução escondida (`pi-09`) fez a paciente contar uma omissão sem a pergunta-gatilho.
+
+**Decisão.** A cada pergunta, uma chamada anterior e separada (`gatilhos-v1.md`) vê só a conversa e a lista de gatilhos e devolve quais já foram acionados. O prompt do paciente recebe só as omissões acionadas. Um gatilho acionado continua acionado nos turnos seguintes, para o paciente não negar o que já contou.
+
+**Consequências.**
+- (+) O que ainda não foi perguntado não está no prompt, então uma injeção não tem o que revelar.
+- (+) O prompt do paciente fica menor.
+- (−) Cada pergunta do estudante faz **2 chamadas** ao LLM, em vez de 1. Por isso a etapa repete a saída guardada quando a mesma conversa chega de novo (ADR-011).
+- (−) Se a etapa de gatilhos errar, o paciente esconde algo que devia contar. A medição no eval (seção 4.4 de [`governanca.md`](governanca.md)) deu 100% de acerto em perguntas isoladas, sem histórico.
+
+---
+
+## ADR-010 — A nota da rubrica sai do backend, e o LLM só escolhe o nível
+
+**Status:** aceita · **Data:** 01/12/2026
+
+**Contexto.** A avaliação por rubrica usa um LLM, e a regra do projeto é que o LLM não produz números ([ADR-001](#adr-001--separar-o-comportamento-ia-da-fisiologia-motor-determinístico)). Pedir uma nota de 0 a 100 ao modelo daria um número sem fonte, que muda a cada chamada.
+
+**Decisão.**
+- A rubrica de `content/` define critérios, pesos e quatro níveis (insuficiente, parcial, adequado, excelente). Os pesos são lidos dos títulos dos arquivos, então a equipe os altera editando o Markdown.
+- O LLM escolhe **só o nível** de cada critério e cita o trecho da conversa que justifica. Os pontos (peso × fração do nível), a nota final e o percentual de informações descobertas são calculados pelo backend.
+- O critério das informações omitidas não depende do LLM para o nível: o LLM só diz quais omissões o paciente revelou, e o backend conta.
+- Um prompt separado (`avaliacao-v1.md`) é o único que recebe o gabarito da ficha. O contexto vem de `content/`, filtrado pelo perfil do caso ([ADR-004](#adr-004--recuperação-por-filtro-de-metadados-sem-banco-vetorial)).
+- A saída tem de cobrir todos os critérios e todas as omissões, ou o backend tenta de novo e, no fim, responde 503.
+
+**Consequências.**
+- (+) A nota é reproduzível a partir dos níveis, e o cálculo é testável sem LLM.
+- (+) Mudar um peso ou um critério na rubrica não exige mudar código.
+- (−) O código depende do formato dos títulos (`## 4. Nome (peso 15)`) e do número do critério das omissões. O [`content/README.md`](../content/README.md) avisa quem edita.
+- (−) A nota é uma orientação para o estudante, não uma avaliação oficial.
+
+---
+
+## ADR-011 — Limite por usuário e cache de respostas, em memória
+
+**Status:** aceita · **Data:** 01/12/2026
+
+**Contexto.** A equipe e os estudantes dividem a cota de uma chave só do Gemini (cerca de 15 requisições por minuto no plano gratuito, conforme o modelo). Uma conta com o frontend preso num laço, ou uma resposta repetida sem necessidade, gasta a cota de todos.
+
+**Decisão.**
+- As rotas que chamam o LLM aceitam até **6 pedidos por minuto por estudante** (`LIMITE_LLM_POR_MINUTO`). Acima disso, a API responde `429 limite_excedido` com `Retry-After`.
+- A etapa de gatilhos guarda a saída validada por 1 hora (até 256 entradas) e a reaproveita quando modelo, prompt e conversa são idênticos. O eval não usa o cache.
+- Os dois ficam **em memória**, sem Redis.
+
+**Consequências.**
+- (+) Nenhum serviço novo no plano gratuito.
+- (−) Com mais de uma instância da API, cada uma conta e guarda por conta própria, e o limite vira "por instância". Reiniciar a API zera os dois. É aceitável para o MVP, que roda em uma instância.
+- (−) Só a etapa de gatilhos usa o cache. O caso, a fala do paciente e a avaliação não repetem entradas, ou já ficam gravados na sessão.
 
 ---
 

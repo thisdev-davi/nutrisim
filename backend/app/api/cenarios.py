@@ -5,6 +5,7 @@ from fastapi import APIRouter
 
 from app.api.anamnese import Banco, SessaoAtual
 from app.api.erros import ApiError
+from app.limite import LIMITADA
 from app.llm.cenario import gerar_cenarios
 from app.llm.cliente import LLMIndisponivelError, SaidaInvalidaError
 from app.schemas.api import Cenarios, Etapa, EtapaAtual, RespostaErro
@@ -22,7 +23,7 @@ router = APIRouter(
 
 
 # def e nao async: o llm bloqueia, entao roda no threadpool
-@router.post("/sessoes/{sessao_id}/cenarios")
+@router.post("/sessoes/{sessao_id}/cenarios", dependencies=LIMITADA)
 def gerar(sessao: SessaoAtual, db: Banco) -> Cenarios:
     """gera os cenarios na primeira chamada; nas seguintes devolve os salvos.
 

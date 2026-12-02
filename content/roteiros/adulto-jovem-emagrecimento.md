@@ -2,8 +2,6 @@
 tipo: roteiro
 perfis: [adulto-jovem-emagrecimento]
 versao: 1
-revisado_por:
-revisado_em:
 ---
 
 # Roteiro: adulto jovem que quer emagrecer

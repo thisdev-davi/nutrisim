@@ -2,8 +2,6 @@
 tipo: roteiro
 perfis: [idoso-baixa-ingestao]
 versao: 1
-revisado_por:
-revisado_em:
 ---
 
 # Roteiro: pessoa idosa com perda de apetite
