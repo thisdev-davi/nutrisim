@@ -165,7 +165,7 @@ export function FormularioAuth({ modo, email = "", redirect }: { modo: Modo; ema
                     label="Senha"
                     type={verSenha ? "text" : "password"}
                     autoComplete={criar ? "new-password" : "current-password"}
-                    helpText={criar ? "Use pelo menos 8 caracteres." : undefined}
+                    helpText={criar ? "Use pelo menos 8 caracteres, com um número e um caractere especial." : undefined}
                     {...campo("senha")}
                   >
                     <button
