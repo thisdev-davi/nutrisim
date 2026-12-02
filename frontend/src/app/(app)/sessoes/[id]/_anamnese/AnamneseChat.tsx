@@ -11,16 +11,17 @@ import { Alert } from "@/components/ui/Alert";
 import { Avatar } from "@/components/ui/Avatar";
 import { Etapas } from "@/components/ui/Etapas";
 import { Anotacoes, ICONE } from "./Anotacoes";
-import { EncerrarAnamnese } from "./EncerrarAnamnese";
+import { Encerrar } from "./Encerrar";
 
 export interface Mensagem {
   id: string;
+  etapa: "anamnese" | "retorno";
   autor: "estudante" | "paciente";
   texto: string;
   criada_em: string;
 }
 
-export type Etapa = "anamnese" | "plano" | "cenarios" | "retorno";
+export type Etapa = "anamnese" | "plano" | "cenarios" | "retorno" | "feedback";
 
 export interface Sessao {
   id: string;
@@ -35,7 +36,7 @@ const LIMITE = 2000; // o mesmo do backend (dados_invalidos acima disso)
 
 export const DIFICULDADE = { facil: "fácil", medio: "média", dificil: "difícil" };
 
-const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+export const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
 export const chaveSessao = (id: string) => ["sessao", id];
 
@@ -49,9 +50,11 @@ export function useSessao(id: string) {
 export function useAvancar(sessaoId: string, caminho: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (corpo?: { motivo: string }) => api<{ etapa: Etapa }>(`/sessoes/${sessaoId}/${caminho}`, { method: "POST", body: corpo && JSON.stringify(corpo) }),
-    onSuccess: ({ etapa }) => {
-      queryClient.setQueryData<Sessao>(chaveSessao(sessaoId), (s) => s && { ...s, etapa });
+    mutationFn: (corpo?: { motivo: string }) => api<{ etapa?: Etapa }>(`/sessoes/${sessaoId}/${caminho}`, { method: "POST", body: corpo && JSON.stringify(corpo) }),
+    onSuccess: (resposta) => {
+      // so o encerrar do retorno nao traz etapa: devolve a avaliacao, que ja abre o feedback
+      if (!resposta.etapa) queryClient.setQueryData(["feedback", sessaoId], resposta);
+      queryClient.setQueryData<Sessao>(chaveSessao(sessaoId), (s) => s && { ...s, etapa: resposta.etapa ?? "feedback" });
       queryClient.invalidateQueries({ queryKey: ["sessoes"] });
     },
     // outra aba ja mudou a etapa: recarrega a sessao e vai para a tela certa
@@ -59,7 +62,7 @@ export function useAvancar(sessaoId: string, caminho: string) {
   });
 }
 
-function Fala({ nome, meta, ocupado, children }: { nome?: string; meta: string; ocupado?: boolean; children: ReactNode }) {
+export function Fala({ nome, meta, ocupado, children }: { nome?: string; meta: string; ocupado?: boolean; children: ReactNode }) {
   const paciente = Boolean(nome);
   return (
     <div className={`flex items-end gap-3 max-w-[80%] ${paciente ? "self-start" : "self-end flex-row-reverse"}`}>
@@ -77,7 +80,8 @@ function Fala({ nome, meta, ocupado, children }: { nome?: string; meta: string; 
   );
 }
 
-export function AnamneseChat({ sessaoId }: { sessaoId: string }) {
+// o retorno reusa o chat: so muda a etapa, as falas mostradas e a acao de encerrar
+export function AnamneseChat({ sessaoId, etapa = "anamnese" }: { sessaoId: string; etapa?: Mensagem["etapa"] }) {
   const queryClient = useQueryClient();
   const [textoInput, setTextoInput] = useState("");
   // null fora do stream; "" enquanto o paciente ainda nao mandou trecho
@@ -91,7 +95,8 @@ export function AnamneseChat({ sessaoId }: { sessaoId: string }) {
 
   const { data: sessao, error, refetch } = useSessao(sessaoId);
   const { data: opcoes } = useQuery({ queryKey: ["perfis-e-dificuldades"], queryFn: () => api<{ perfis?: { id: string; nome: string }[] }>("/perfis") });
-  const mensagens = sessao?.mensagens ?? [];
+  const mensagens = sessao?.mensagens.filter((m) => m.etapa === etapa) ?? [];
+  const numero = etapa === "anamnese" ? 2 : 5;
 
   // sair da tela cancela o stream em andamento
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -111,8 +116,8 @@ export function AnamneseChat({ sessaoId }: { sessaoId: string }) {
     if (streaming === null && sessao) inputRef.current?.focus();
   }, [streaming, sessao]);
 
-  function acrescentar(mensagem: Omit<Mensagem, "criada_em">) {
-    const nova = { ...mensagem, criada_em: new Date().toISOString() };
+  function acrescentar(mensagem: Omit<Mensagem, "criada_em" | "etapa">) {
+    const nova = { ...mensagem, etapa, criada_em: new Date().toISOString() };
     queryClient.setQueryData<Sessao>(chaveSessao(sessaoId), (s) => s && { ...s, mensagens: [...s.mensagens, nova] });
   }
 
@@ -189,14 +194,14 @@ export function AnamneseChat({ sessaoId }: { sessaoId: string }) {
   return (
     <div className="flex-1 min-h-0 flex">
       <div className="flex-1 min-w-0 flex flex-col">
-        <Etapas atual={2} compacta />
+        <Etapas atual={numero} compacta />
         <div className="flex items-center gap-3 px-4 py-2 md:px-8 md:py-4 border-b border-line">
-          <Etapas atual={2} />
+          <Etapas atual={numero} />
           <div className="ml-auto flex items-center gap-1">
             <button type="button" className={`${ICONE} md:hidden`} aria-controls="anotacoes" aria-expanded={painel} aria-label="Abrir anotações" onClick={() => setPainel(true)}>
               <NotebookPen size={16} strokeWidth={1.5} aria-hidden />
             </button>
-            <EncerrarAnamnese sessaoId={sessaoId} disabled={streaming !== null || !sessao} />
+            <Encerrar sessaoId={sessaoId} etapa={etapa} disabled={streaming !== null || !sessao} />
           </div>
         </div>
 
@@ -228,7 +233,11 @@ export function AnamneseChat({ sessaoId }: { sessaoId: string }) {
               </span>
               <span className="text-[13px] leading-5 font-medium text-fg-muted">Queixa principal</span>
               <p className="m-0">{sessao.paciente.queixa_principal}</p>
-              {mensagens.length === 0 && <p className="m-0 text-[13px] leading-5 text-fg-muted">Apresente-se e pergunte o motivo da consulta.</p>}
+              {mensagens.length === 0 && (
+                <p className="m-0 text-[13px] leading-5 text-fg-muted">
+                  {etapa === "anamnese" ? "Apresente-se e pergunte o motivo da consulta." : "Pergunte como foi seguir a conduta desde a primeira consulta."}
+                </p>
+              )}
             </div>
 
             <div role="log" aria-live="polite" aria-label={`Conversa com ${nome}`} className="flex flex-col gap-4">
