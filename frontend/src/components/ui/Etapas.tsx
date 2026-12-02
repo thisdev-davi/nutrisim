@@ -27,14 +27,15 @@ export function Etapas({ atual, compacta = false }: { atual: number; compacta?: 
           {!vertical && i > 0 && <span aria-hidden className="w-6 h-px bg-line-strong" />}
           <span className={`inline-flex items-center gap-2 text-[13px] leading-5 font-medium whitespace-nowrap ${vertical ? "min-h-11" : ""} ${i + 1 === atual ? "text-fg" : "text-fg-muted"}`}>
             <Ponto n={i + 1} atual={atual} />
-            {etapa}
+            {/* sem espaco (anotacoes abertas num notebook), so a atual mantem o nome */}
+            <span className={vertical || i + 1 === atual ? "" : "sr-only @[44rem]:not-sr-only"}>{etapa}</span>
           </span>
         </li>
       ))}
     </ol>
   );
 
-  if (!compacta) return <nav aria-label="Etapas da sessão" className="hidden md:block">{lista(false)}</nav>;
+  if (!compacta) return <nav aria-label="Etapas da sessão" className="hidden md:block @container flex-1 min-w-0">{lista(false)}</nav>;
 
   return (
     <details className="group md:hidden border-b border-line">

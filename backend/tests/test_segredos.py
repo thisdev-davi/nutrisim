@@ -74,7 +74,10 @@ def test_frontend_so_conhece_a_url_da_api():
     """o front nao le nenhuma variavel de ambiente alem da URL publica."""
     usadas = set()
     for arquivo in arquivos_versionados():
-        if "frontend/" in arquivo.as_posix() and arquivo.suffix in {".ts", ".tsx"}:
+        caminho = arquivo.as_posix()
+        # o playwright roda no node do ci e nao entra no bundle do navegador
+        e2e = "/e2e/" in caminho or arquivo.name == "playwright.config.ts"
+        if "frontend/" in caminho and arquivo.suffix in {".ts", ".tsx"} and not e2e:
             usadas |= set(re.findall(r"process\.env\.(\w+)", arquivo.read_text()))
     assert usadas <= {"NEXT_PUBLIC_BACK_END_API", "NODE_ENV"}
 
