@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, Plus, X } from "lucide-react";
+import { History, House, Plus, X } from "lucide-react";
 import { estiloBotao } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 
-// historico (icone History) volta com a tela da NS-054
-const ITENS = [{ href: "/", rotulo: "Início", Icone: House }];
+const ITENS = [
+  { href: "/", rotulo: "Início", Icone: House },
+  { href: "/historico", rotulo: "Histórico", Icone: History },
+];
 
 interface SidebarProps {
   id?: string;

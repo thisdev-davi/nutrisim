@@ -1,11 +1,15 @@
 import json
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
+from google.genai._gaos.lib.compat_errors import APIConnectionError  # noqa: PLC2701
 
-from app.db.modelos import ChamadaLLM
+from app.api import anamnese
+from app.db.modelos import ChamadaLLM, Sessao
 from app.llm import cliente
 from app.main import app
+from app.schemas.api import NovaMensagem
 from tests.test_caso import textos_ocultos
 from tests.test_cliente_llm import provedor_falso
 from tests.test_ficha import EXEMPLO
@@ -19,12 +23,21 @@ NENHUM = json.dumps({"acionados": []})  # etapa de gatilhos sem omissao acionada
 
 
 def fala(texto: str) -> str:
-    """saida do llm no schema Fala.
+    """fala do paciente: texto puro, que o provedor falso manda em pedacos.
 
     Returns:
-        json da fala.
+        o proprio texto.
     """
-    return json.dumps({"texto": texto})
+    return texto
+
+
+def texto_do_stream(lista: list[tuple[str, dict]]) -> str:
+    """junta os trechos, como o front faz.
+
+    Returns:
+        fala inteira.
+    """
+    return "".join(dados["texto"] for evento, dados in lista if evento == "trecho")
 
 
 def eventos(resposta) -> list[tuple[str, dict]]:
@@ -60,8 +73,9 @@ def test_conversa_grava_o_historico_e_reenvia(monkeypatch):
     url = f"/api/sessoes/{sessao['id']}/mensagens"
 
     primeira = eventos(client.post(url, json={"texto": "Bom dia, tudo bem?"}))
-    assert primeira[0] == ("trecho", {"texto": "Bom dia.</resposta>"})
-    assert primeira[-1][0] == "fim"
+    # a fala chega em varios trechos e so termina no fim (NS-070)
+    assert [e for e, _ in primeira] == ["trecho", "trecho", "fim"]
+    assert texto_do_stream(primeira) == "Bom dia.</resposta>"
     client.post(url, json={"texto": "Como tempera a comida?"})
 
     # as falas vao escapadas: nenhuma fecha a tag e forja outro turno
@@ -110,7 +124,7 @@ def test_ficha_oculta_nao_vai_ao_prompt_nem_a_api(monkeypatch):
 
 def test_llm_falhou_manda_erro_e_nao_grava_a_pergunta(monkeypatch, banco):
     """o estudante reenvia sem duplicar o historico; os tokens ficam."""
-    provedor_falso(monkeypatch, [EXEMPLO, NENHUM, *["nao e json"] * cliente.TENTATIVAS])
+    provedor_falso(monkeypatch, [EXEMPLO, NENHUM, ""])  # stream sem texto
     sessao = client.post("/api/sessoes", json=NOVA).json()
     commits = banco.commits
 
@@ -122,7 +136,7 @@ def test_llm_falhou_manda_erro_e_nao_grava_a_pergunta(monkeypatch, banco):
     assert dados["codigo"] == "paciente_indisponivel"
     assert banco.commits == commits + 1
     chamadas = [o for o in banco.objetos if isinstance(o, ChamadaLLM)]
-    assert [c.tarefa for c in chamadas].count("paciente") == cliente.TENTATIVAS
+    assert [c.tarefa for c in chamadas].count("paciente") == 1  # sem nova tentativa
     assert all(c.sessao_id is not None for c in chamadas if c.tarefa == "paciente")
     assert client.get(f"/api/sessoes/{sessao['id']}").json()["mensagens"] == []
 
@@ -170,8 +184,40 @@ def test_reenvio_da_mesma_pergunta_devolve_a_fala_salva(monkeypatch):
     primeira = eventos(client.post(url, json={"texto": "Como tempera a comida?"}))
     reenvio = eventos(client.post(url, json={"texto": " Como tempera a comida? "}))
 
-    assert reenvio == primeira
+    # o reenvio manda a fala salva num trecho so, com o mesmo id
+    assert texto_do_stream(reenvio) == texto_do_stream(primeira)
+    assert reenvio[-1] == primeira[-1]
     assert len(chamadas) == len(respostas)  # o reenvio nao chamou o llm
     obtida = client.get(f"/api/sessoes/{sessao['id']}").json()
     autores = [m["autor"] for m in obtida["mensagens"]]
     assert autores == ["estudante", "paciente"]
+
+
+def test_erro_no_meio_do_stream_nao_grava_o_turno(monkeypatch, banco):
+    """o estudante ja viu parte da fala; o erro fecha o stream e nada e gravado."""
+    queda = APIConnectionError(request=httpx.Request("POST", "x"))
+    provedor_falso(monkeypatch, [EXEMPLO, NENHUM, ["Uso tempero", queda]])
+    sessao = client.post("/api/sessoes", json=NOVA).json()
+
+    resposta = client.post(
+        f"/api/sessoes/{sessao['id']}/mensagens", json={"texto": "Tempera como?"}
+    )
+    lista = eventos(resposta)
+    assert lista[0] == ("trecho", {"texto": "Uso tempero"})
+    assert (lista[-1][0], lista[-1][1]["codigo"]) == ("erro", "paciente_indisponivel")
+    assert client.get(f"/api/sessoes/{sessao['id']}").json()["mensagens"] == []
+
+
+def test_estudante_saiu_no_meio_nao_grava_o_turno(monkeypatch, banco):
+    """stream fechado antes do fim: a sessao fica como estava e o lock e solto."""
+    provedor_falso(monkeypatch, [EXEMPLO, NENHUM, fala("Uso tempero pronto.")])
+    sessao_id = client.post("/api/sessoes", json=NOVA).json()["id"]
+    sessao = next(o for o in banco.objetos if isinstance(o, Sessao))
+    commits = banco.commits
+
+    stream = anamnese.enviar_mensagem(sessao, NovaMensagem(texto="Tempera?"), banco)
+    assert next(stream).event == "trecho"
+    stream.close()  # o que o servidor faz quando a conexao cai
+
+    assert banco.commits == commits + 1  # guarda os tokens e solta o for update
+    assert client.get(f"/api/sessoes/{sessao_id}").json()["mensagens"] == []
