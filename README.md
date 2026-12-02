@@ -29,7 +29,7 @@ O fluxo completo, em raias, está na [Figura 1 do relatório](docs/relatorios/fl
 
 ## Estado do projeto
 
-Situação em 01/12/2026, na branch `desenvolvimento`, que é a que vai ao ar.
+Situação em 01/12/2026, na branch `desenvolvimento`, onde o merge é validado antes de ir para a `main`.
 
 | Parte | Backend (API) | Frontend (telas) |
 |---|---|---|

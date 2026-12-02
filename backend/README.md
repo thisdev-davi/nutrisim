@@ -102,7 +102,7 @@ uv run ruff check .  # lint (o mesmo da CI)
 
 O backend roda no Render (URL pública: <https://nutrisim.onrender.com>, com `GET /health` para conferir) e o banco, no Neon. O frontend é outro serviço (<https://nutrisim-web.onrender.com>).
 
-**Como o deploy dispara.** O workflow `.github/workflows/backend.yml` roda o lint e os testes a cada push e pull request. Só quando o push é na `desenvolvimento` **e** o lint e os testes passam, o job `deploy` chama a API do Render para publicar o commit testado. Ele só roda quando mudam `backend/`, `content/` ou o próprio workflow (a avaliação lê `content/` em tempo de execução). O segredo `RENDER_API_KEY` fica nos *secrets* do GitHub, nunca no repositório.
+**Como o deploy dispara.** O workflow `.github/workflows/backend.yml` roda o lint e os testes a cada push e pull request. Só quando o push é na `main` **e** o lint e os testes passam, o job `deploy` chama a API do Render para publicar o commit testado. Ele só roda quando mudam `backend/`, `content/` ou o próprio workflow (a avaliação lê `content/` em tempo de execução). O segredo `RENDER_API_KEY` fica nos *secrets* do GitHub, nunca no repositório.
 
 **Variáveis no Render.** As mesmas da tabela acima, configuradas no painel do serviço: `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY`, `LLM_MODELO`, `FRONTEND_URL` (a URL do frontend, que o CORS libera) e, se quiser, `LIMITE_LLM_POR_MINUTO`. Use um `JWT_SECRET` diferente do de desenvolvimento.
 
