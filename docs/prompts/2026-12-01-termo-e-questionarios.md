@@ -7,25 +7,9 @@
 
 ## Prompt
 
-Mensagens do autor, copiadas sem alteração.
-
-> ok
-
-Depois de ler o plano proposto pela IA:
+Mensagem do autor, copiada sem alteração.
 
 > Vamos fazer o Termo de consentimento com finalidade, dados coletados, anonimização e direito de desistir. A base legal é o consentimento (LGPD), Questionário SUS (BROOKE, 1996) para depois do uso, Escala Likert de autoconfiança antes e depois do uso, com pergunta aberta, Avaliação do realismo do paciente e dos cenários (1 a 5), Formulários prontos, sem coletar dados além do necessário
-
-Depois de ver que o participante usaria um código entregue pela equipe (P01, P02…):
-
-> teria como remover isso ?
-
-> precisa desse codigo ?
-
-Entre as opções apresentadas pela IA, o autor escolheu "Estudante cria o próprio código" e, depois de pedir para mudar a regra:
-
-> a regra
-
-escolheu a regra "Final do celular + dia do aniversário".
 
 ## Resultado
 
