@@ -59,7 +59,7 @@ def main() -> None:
         cliente.get(f"{base}/health").raise_for_status()  # publica, sem login
         despertar = time.perf_counter() - inicio
         logger.info("despertar (primeira requisicao): %.1f s", despertar)
-        login = cliente.post("/login", json=credenciais)
+        login = cliente.post("/auth/login", json=credenciais)
         login.raise_for_status()
         cliente.headers["Authorization"] = f"Bearer {login.json()['token']}"
         nova = {"perfil_id": "adulto-hipertensao", "dificuldade": "medio"}
