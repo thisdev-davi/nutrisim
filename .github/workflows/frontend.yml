@@ -40,6 +40,50 @@ jobs:
         - name: Rodar Testes
           run: npm run test
 
+    e2e: # fluxo principal no navegador, com o llm falso (NS-060)
+      name: E2E com Playwright
+      runs-on: ubuntu-latest
+      services:
+        postgres:
+          image: postgres:17-alpine
+          env:
+            POSTGRES_PASSWORD: dev # banco descartavel do runner
+            POSTGRES_DB: nutrisim
+          ports: ['5432:5432']
+          options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      env:
+        DATABASE_URL: postgresql://postgres:dev@localhost:5432/nutrisim
+      steps:
+        - uses: actions/checkout@v4
+        - uses: astral-sh/setup-uv@v5
+          with:
+            enable-cache: true
+            cache-dependency-glob: "./backend/uv.lock"
+        - name: Banco com as migracoes e a TACO
+          working-directory: ./backend
+          run: |
+            uv sync --frozen
+            uv run alembic upgrade head
+            uv run python -m scripts.importar_taco
+        - uses: actions/setup-node@v4
+          with:
+            node-version: '20'
+            cache: npm
+            cache-dependency-path: ./frontend/src/package-lock.json
+        - name: Rodar o e2e
+          working-directory: ./frontend/src
+          run: |
+            npm ci
+            npx playwright install --with-deps chromium
+            npx playwright test
+        - name: Guardar o trace das falhas
+          if: failure()
+          uses: actions/upload-artifact@v4
+          with:
+            name: playwright-falhas
+            path: frontend/src/test-results/
+            retention-days: 7
+
     deploy: # publica no render so depois do lint e dos testes passarem
       name: Deploy no Render
       needs: frontend-lint-test

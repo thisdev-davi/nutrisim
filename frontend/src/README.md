@@ -60,4 +60,7 @@ npm run dev                    # sobe em http://localhost:3000
 npm run lint     # análise estática (o mesmo da CI)
 npm run test     # testes de componentes com Jest e Testing Library
 npm run build    # confere que o build de produção compila
+npm run e2e      # fluxo inteiro no navegador (Playwright), em desktop e em 360 px
 ```
+
+O `e2e` sobe sozinho o backend (porta 8010, com `LLM_FALSO=1`, sem chamar o Gemini) e o front (porta 3010). Ele só precisa de um `DATABASE_URL` com as migrações e a TACO aplicadas, de preferência um banco descartável, porque cada execução cria um usuário de teste. Na primeira vez, rode `npx playwright install chromium`.
