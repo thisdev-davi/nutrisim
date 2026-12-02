@@ -118,7 +118,8 @@ export function CenariosTela({ sessaoId }: { sessaoId: string }) {
           <ArrowRight size={16} strokeWidth={1.5} aria-hidden className="hidden md:block" />
         </button>
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 md:px-6 md:py-8">
+      {/* focavel: sem link dentro, so assim o teclado rola a area (axe scrollable-region-focusable) */}
+      <div tabIndex={0} role="region" aria-label="Cenários do plano" className="flex-1 min-h-0 overflow-y-auto px-4 py-4 md:px-6 md:py-8 focus-visible:outline-offset-[-2px]">
         <div className="w-full max-w-[720px] mx-auto flex flex-col gap-6">
           <h1 className="m-0 text-[18px] leading-[26px] font-semibold">Cenários do plano</h1>
           {avancar.error && avancar.error.codigo !== "etapa_invalida" && <Alert type="danger">{avancar.error.mensagem}</Alert>}
