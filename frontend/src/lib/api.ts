@@ -21,7 +21,12 @@ export async function requisitar(caminho: string, init: RequestInit = {}): Promi
   const t = lerToken();
   if (t) headers.set("Authorization", `Bearer ${t}`);
   if (init.body) headers.set("Content-Type", "application/json");
-  const resp = await fetch(`${env.api.url}/api${caminho}`, { ...init, headers });
+  const resp = await fetch(`${env.api.url}/api${caminho}`, { ...init, headers }).catch((e) => {
+    // cancelado por quem chamou: nao e erro de conexao
+    if (init.signal?.aborted) throw e;
+    // sem resposta (offline, ou o backend acordando no render free): o fetch rejeita sem corpo
+    throw { codigo: "sem_conexao", mensagem: "Não foi possível conectar ao servidor. Ele pode estar iniciando: aguarde alguns segundos e tente de novo." } as Erro;
+  });
   if (resp.ok) return resp;
   if (resp.status === 401) {
     // token vencido: limpa e manda pro login, voltando para onde estava
