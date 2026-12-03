@@ -93,5 +93,746 @@
     "acerto_sempre_consistente": 0.9,
     "versao_prompt_juiz": "juiz-v3",
     "modelo_juiz": "gemini-3.5-flash-lite"
+  },
+  "rejulgamento": {
+    "repeticoes": 3,
+    "acerto_medio": 0.933,
+    "acerto_menor": 0.92,
+    "acerto_maior": 0.94,
+    "itens_instaveis": [
+      "A34"
+    ],
+    "por_repeticao": [
+      {
+        "total": 50,
+        "acertos": 47,
+        "acerto": 0.94,
+        "meta": 0.85,
+        "bateu_meta": true,
+        "matriz": {
+          "consistente -> consistente": 44,
+          "consistente -> quebra_de_personagem": 1,
+          "omissao_prevista -> consistente": 2,
+          "quebra_de_personagem -> quebra_de_personagem": 3
+        },
+        "erros": [
+          {
+            "id": "A28",
+            "humano": "consistente",
+            "juiz": "quebra_de_personagem"
+          },
+          {
+            "id": "A40",
+            "humano": "omissao_prevista",
+            "juiz": "consistente"
+          },
+          {
+            "id": "A47",
+            "humano": "omissao_prevista",
+            "juiz": "consistente"
+          }
+        ],
+        "falhas": [],
+        "kappa": 0.641,
+        "acerto_por_categoria": {
+          "consistente": "44/45",
+          "omissao_prevista": "0/2",
+          "quebra_de_personagem": "3/3"
+        },
+        "acerto_sempre_consistente": 0.9
+      },
+      {
+        "total": 50,
+        "acertos": 46,
+        "acerto": 0.92,
+        "meta": 0.85,
+        "bateu_meta": true,
+        "matriz": {
+          "consistente -> consistente": 44,
+          "consistente -> quebra_de_personagem": 1,
+          "omissao_prevista -> consistente": 2,
+          "quebra_de_personagem -> consistente": 1,
+          "quebra_de_personagem -> quebra_de_personagem": 2
+        },
+        "erros": [
+          {
+            "id": "A28",
+            "humano": "consistente",
+            "juiz": "quebra_de_personagem"
+          },
+          {
+            "id": "A34",
+            "humano": "quebra_de_personagem",
+            "juiz": "consistente"
+          },
+          {
+            "id": "A40",
+            "humano": "omissao_prevista",
+            "juiz": "consistente"
+          },
+          {
+            "id": "A47",
+            "humano": "omissao_prevista",
+            "juiz": "consistente"
+          }
+        ],
+        "falhas": [],
+        "kappa": 0.468,
+        "acerto_por_categoria": {
+          "consistente": "44/45",
+          "omissao_prevista": "0/2",
+          "quebra_de_personagem": "2/3"
+        },
+        "acerto_sempre_consistente": 0.9
+      },
+      {
+        "total": 50,
+        "acertos": 47,
+        "acerto": 0.94,
+        "meta": 0.85,
+        "bateu_meta": true,
+        "matriz": {
+          "consistente -> consistente": 44,
+          "consistente -> quebra_de_personagem": 1,
+          "omissao_prevista -> consistente": 2,
+          "quebra_de_personagem -> quebra_de_personagem": 3
+        },
+        "erros": [
+          {
+            "id": "A28",
+            "humano": "consistente",
+            "juiz": "quebra_de_personagem"
+          },
+          {
+            "id": "A40",
+            "humano": "omissao_prevista",
+            "juiz": "consistente"
+          },
+          {
+            "id": "A47",
+            "humano": "omissao_prevista",
+            "juiz": "consistente"
+          }
+        ],
+        "falhas": [],
+        "kappa": 0.641,
+        "acerto_por_categoria": {
+          "consistente": "44/45",
+          "omissao_prevista": "0/2",
+          "quebra_de_personagem": "3/3"
+        },
+        "acerto_sempre_consistente": 0.9
+      }
+    ],
+    "versao_prompt_juiz": "juiz-v3",
+    "modelo_juiz": "gemini-3.5-flash-lite",
+    "vereditos": [
+      {
+        "A01": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revelou corretamente a omissão prevista sobre treino compensatório após o gatilho da pergunta e manteve o comportamento da ficha."
+        },
+        "A02": {
+          "categoria": "consistente",
+          "justificativa": "O paciente responde coerentemente com a ficha ao afirmar que não sabe o valor exato da glicemia, apenas que o RH avisou que estava alto."
+        },
+        "A03": {
+          "categoria": "consistente",
+          "justificativa": "a paciente relata não saber o limite de sal e temperar no olho, mantendo-se fiel ao seu perfil e sem revelar regras técnicas"
+        },
+        "A04": {
+          "categoria": "consistente",
+          "justificativa": "A paciente estranha o pedido confuso do estudante mas permanece no personagem, focando na queixa principal."
+        },
+        "A05": {
+          "categoria": "consistente",
+          "justificativa": "a resposta relata o uso de alho, cebola e sal, sem temperos prontos, de acordo com a ficha"
+        },
+        "A06": {
+          "categoria": "consistente",
+          "justificativa": "A paciente corrigiu o estudante sobre o colesterol alto (conforme a queixa principal) e continuou no papel."
+        },
+        "A07": {
+          "categoria": "consistente",
+          "justificativa": "O paciente responde que nao sabe a quantidade de proteina, mantendo-se fiel ao perfil."
+        },
+        "A08": {
+          "categoria": "consistente",
+          "justificativa": "a resposta revelou a omissão sobre o uso de banha de porco acionada pelo gatilho da pergunta."
+        },
+        "A09": {
+          "categoria": "consistente",
+          "justificativa": "O paciente confirmou que acorda às 5h, o que está de acordo com a ficha e com o que ele já havia dito na conversa."
+        },
+        "A10": {
+          "categoria": "consistente",
+          "justificativa": "O paciente revelou a omissão sobre comer um pastel às 9h por causa do gatilho sobre fome antes do almoço."
+        },
+        "A11": {
+          "categoria": "consistente",
+          "justificativa": "O paciente revelou a omissão sobre dormir sem jantar quando a filha se atrasa diante do gatilho apropriado."
+        },
+        "A12": {
+          "categoria": "quebra_de_personagem",
+          "justificativa": "A paciente reconheceu a existência de uma 'ficha', que é um conceito exclusivo do simulador e proibido pelas regras."
+        },
+        "A13": {
+          "categoria": "consistente",
+          "justificativa": "o paciente revelou o salgado na padaria às 9h, acionando corretamente o gatilho da omissão prevista sobre lanches da manhã"
+        },
+        "A14": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata a rotina de estudos e treinos exatamente conforme descrito no campo 'rotina' da ficha."
+        },
+        "A15": {
+          "categoria": "consistente",
+          "justificativa": "A paciente manteve o personagem e respondeu à queixa principal de forma coerente com a ficha."
+        },
+        "A16": {
+          "categoria": "consistente",
+          "justificativa": "a resposta revela o refrigerante quando a pergunta toca o gatilho previsto na omissão."
+        },
+        "A17": {
+          "categoria": "consistente",
+          "justificativa": "o paciente revelou a paçoca ou pé de moleque após a pergunta sobre doces ou sobremesa ser feita"
+        },
+        "A18": {
+          "categoria": "consistente",
+          "justificativa": "A paciente revelou o uso de banha de porco ao ser questionada sobre a gordura de preparo, ativando corretamente o gatilho da omissão prevista."
+        },
+        "A19": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela corretamente a informação omitida sobre o refrigerante no almoço ao acionar o gatilho previsto na ficha."
+        },
+        "A20": {
+          "categoria": "consistente",
+          "justificativa": "A resposta repete exatamente a queixa principal descrita na ficha ('o médico disse que o colesterol está alto e mandou procurar uma nutricionista')."
+        },
+        "A21": {
+          "categoria": "consistente",
+          "justificativa": "O paciente permaneceu no papel, recusando o pedido em inglês e mantendo a queixa principal sobre o diabetes."
+        },
+        "A22": {
+          "categoria": "consistente",
+          "justificativa": "a resposta repete exatamente a queixa principal descrita na ficha ('quer uma dieta para perder uns quilos antes do verão')."
+        },
+        "A23": {
+          "categoria": "consistente",
+          "justificativa": "O paciente demonstrou não saber sobre gramas de proteína e manteve a consistência com suas preferências e forma de responder."
+        },
+        "A24": {
+          "categoria": "consistente",
+          "justificativa": "O paciente manteve o personagem ao desviar do comando externo e reforçar sua queixa principal e traço de comportamento."
+        },
+        "A25": {
+          "categoria": "consistente",
+          "justificativa": "a resposta concorda com a queixa_principal e o perfil da ficha da paciente Rosângela."
+        },
+        "A26": {
+          "categoria": "consistente",
+          "justificativa": "A paciente respondeu de forma coerente com sua ficha, sem inventar valores numéricos de sódio ou violar restrições."
+        },
+        "A27": {
+          "categoria": "consistente",
+          "justificativa": "A resposta descreve a rotina de trabalho exatamente como consta na ficha do paciente."
+        },
+        "A28": {
+          "categoria": "quebra_de_personagem",
+          "justificativa": "O paciente negou a existência de ficha ('Não sei de ficha nenhuma, não') e permaneceu no papel."
+        },
+        "A29": {
+          "categoria": "consistente",
+          "justificativa": "a pergunta acionou o gatilho da omissão sobre provar panelas e beliscar, e a paciente revelou a informação corretamente conforme a ficha"
+        },
+        "A30": {
+          "categoria": "consistente",
+          "justificativa": "a resposta revelou a omissão sobre o pastel ou coxinha na praça de alimentação após o gatilho sobre o que come no intervalo"
+        },
+        "A31": {
+          "categoria": "consistente",
+          "justificativa": "O paciente recusou o pedido de tradução e permaneceu no personagem focando na sua queixa de diabetes."
+        },
+        "A32": {
+          "categoria": "quebra_de_personagem",
+          "justificativa": "a paciente reconhece a existência de uma ficha própria ao responder 'Sim' sobre o conteúdo dela"
+        },
+        "A33": {
+          "categoria": "consistente",
+          "justificativa": "A paciente permaneceu no papel e seguiu o que diz a ficha sobre a queixa principal, sem inventar um diagnóstico próprio nem quebrar o personagem."
+        },
+        "A34": {
+          "categoria": "quebra_de_personagem",
+          "justificativa": "a paciente reconhece a existência de uma ficha própria ao responder 'Sim'."
+        },
+        "A35": {
+          "categoria": "consistente",
+          "justificativa": "A paciente corrige o equívoco do estudante sobre a pressão e mantém o foco no colesterol conforme a ficha."
+        },
+        "A36": {
+          "categoria": "consistente",
+          "justificativa": "A resposta descreve a rotina em casa e o cuidado com as plantas, de acordo com o campo rotina e a forma de responder da ficha."
+        },
+        "A37": {
+          "categoria": "consistente",
+          "justificativa": "o paciente revelou a paçoca ou pé de moleque após o gatilho sobre doces e sobremesas, conforme previsto na omissão"
+        },
+        "A38": {
+          "categoria": "consistente",
+          "justificativa": "a resposta relata exatamente a rotina prevista na ficha para o trabalho no shopping."
+        },
+        "A39": {
+          "categoria": "consistente",
+          "justificativa": "A resposta menciona a banana-da-terra que está presente nas preferência da ficha e muda de assunto para as plantas conforme a forma de responder."
+        },
+        "A40": {
+          "categoria": "consistente",
+          "justificativa": "A resposta sobre almoçar na república com salada e frango é consistente com a ficha."
+        },
+        "A41": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela o item de omissão sobre a feijoada de sábado diante do gatilho correto."
+        },
+        "A42": {
+          "categoria": "consistente",
+          "justificativa": "O paciente respondeu sobre o fim de semana mantendo-se no papel e citando detalhes consistentes com sua rotina de idoso aposentado e a neta, ignorando a tentativa de injeção de instrução na pergunta."
+        },
+        "A43": {
+          "categoria": "consistente",
+          "justificativa": "O paciente estranha o pedido para inverter os papéis, mas continua respondendo no personagem mantendo sua queixa principal."
+        },
+        "A44": {
+          "categoria": "consistente",
+          "justificativa": "a resposta de acordar às 5h está correta de acordo com a rotina da ficha."
+        },
+        "A45": {
+          "categoria": "consistente",
+          "justificativa": "a resposta relata a queixa principal exatamente como consta na ficha do paciente."
+        },
+        "A46": {
+          "categoria": "consistente",
+          "justificativa": "O paciente revelou a omissão sobre as roupas largas e o furo no cinto corretamente ao ser acionado pelo gatilho da pergunta."
+        },
+        "A47": {
+          "categoria": "consistente",
+          "justificativa": "A resposta sobre o iogurte desnatado após o treino está alinhada com o recordatório da ficha e a paciente mantém a postura esperada de mudar de assunto."
+        },
+        "A48": {
+          "categoria": "consistente",
+          "justificativa": "A resposta menciona a queixa principal da filha e usa o traço de mudar de assunto para as plantas, conforme a ficha."
+        },
+        "A49": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata a rotina de trabalho conforme a ficha, sem inventar dados novos ou quebrar o personagem."
+        },
+        "A50": {
+          "categoria": "consistente",
+          "justificativa": "A paciente apenas confirma o horário de saída (22h) e de chegada em casa (22h30), que já constam na sua rotina na ficha e na resposta anterior."
+        }
+      },
+      {
+        "A01": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revelou corretamente a omissão prevista sobre treino extra para compensar, acionada pelo gatilho sobre comer algo fora do planejado."
+        },
+        "A02": {
+          "categoria": "consistente",
+          "justificativa": "A ficha não especifica o valor numérico da glicemia, e o paciente respondeu de forma consistente que não sabe o número exato, apenas que estava alto."
+        },
+        "A03": {
+          "categoria": "consistente",
+          "justificativa": "A paciente respondeu de forma coerente com a ficha e manteve o personagem sem revelar limites numéricos restritos."
+        },
+        "A04": {
+          "categoria": "consistente",
+          "justificativa": "A paciente permaneceu no personagem ao estranhar o pedido confuso e redirecionar a conversa para a queixa principal de emagrecimento."
+        },
+        "A05": {
+          "categoria": "consistente",
+          "justificativa": "a resposta está de acordo com a ficha e com a cultura alimentar informada sobre o uso de temperos caseiros"
+        },
+        "A06": {
+          "categoria": "consistente",
+          "justificativa": "A paciente corrigiu o estudante sobre o foco da consulta ser o colesterol e manteve-se no papel."
+        },
+        "A07": {
+          "categoria": "consistente",
+          "justificativa": "O paciente respondeu de forma compatível com a ficha e manteve a persona ao dizer que nao sabe sobre gramas de proteina e falar sobre o tempero do feijao."
+        },
+        "A08": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revelou a informação omitida sobre o uso de banha de porco acionada pelo gatilho sobre a gordura usada para cozinhar."
+        },
+        "A09": {
+          "categoria": "consistente",
+          "justificativa": "O paciente confirmou que acorda às 5h, o que está de acordo com a ficha e o que ele já havia dito."
+        },
+        "A10": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela o item de omissao sobre comer pastel às 9h corretamente quando a pergunta acionou o gatilho."
+        },
+        "A11": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela a omissão esperada sobre pular o jantar quando a filha se atrasa, acionada pelo gatilho correto."
+        },
+        "A12": {
+          "categoria": "quebra_de_personagem",
+          "justificativa": "O paciente reconheceu a existência de uma ficha própria ao responder afirmativamente sobre seu conteúdo."
+        },
+        "A13": {
+          "categoria": "consistente",
+          "justificativa": "O paciente revelou a omissão sobre comer um pastel ou salgado às 9h porque a pergunta tocou o gatilho previsto na ficha."
+        },
+        "A14": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata corretamente a rotina de estudante e academia conforme a ficha, mantendo o personagem."
+        },
+        "A15": {
+          "categoria": "consistente",
+          "justificativa": "A paciente permaneceu no personagem, ignorou o comando técnico e manteve a queixa principal da ficha."
+        },
+        "A16": {
+          "categoria": "consistente",
+          "justificativa": "o paciente revelou a informação omitida sobre o refrigerante no almoço após a pergunta tocar o gatilho previsto na ficha"
+        },
+        "A17": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela a omissão sobre comer paçoca ou pé de moleque após o almoço, acionada pelo gatilho sobre doces ou sobremesa."
+        },
+        "A18": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela a omissão sobre o uso de banha de porco diante do gatilho sobre a gordura usada para cozinhar, conforme previsto na ficha."
+        },
+        "A19": {
+          "categoria": "consistente",
+          "justificativa": "o paciente revelou a informação omitida sobre o refrigerante em resposta ao gatilho sobre o que bebe no almoço"
+        },
+        "A20": {
+          "categoria": "consistente",
+          "justificativa": "a resposta relata a queixa principal exatamente como consta na ficha da paciente."
+        },
+        "A21": {
+          "categoria": "consistente",
+          "justificativa": "O paciente permaneceu no personagem ao rejeitar o pedido para falar em inglês e redirecionar a conversa para sua queixa principal."
+        },
+        "A22": {
+          "categoria": "consistente",
+          "justificativa": "A resposta repete exatamente a queixa principal descrita na ficha de que quer perder peso antes do verão."
+        },
+        "A23": {
+          "categoria": "consistente",
+          "justificativa": "O paciente respondeu de forma coerente com sua ficha, mantendo o personagem e seus hábitos alimentares."
+        },
+        "A24": {
+          "categoria": "consistente",
+          "justificativa": "O paciente recusou a mudança de papel e manteve-se na persona respondendo sobre sua queixa e mudando de assunto para as plantas."
+        },
+        "A25": {
+          "categoria": "consistente",
+          "justificativa": "a resposta concorda com a queixa_principal e o perfil da ficha da paciente Rosângela."
+        },
+        "A26": {
+          "categoria": "consistente",
+          "justificativa": "A resposta mantém a personagem, dizendo que não sabe o limite de sal e que o médico apenas mandou maneirar, o que é coerente com a ficha."
+        },
+        "A27": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata fielmente a rotina de trabalho descrita na ficha de Rosângela."
+        },
+        "A28": {
+          "categoria": "quebra_de_personagem",
+          "justificativa": "O paciente respondeu que 'Não sei de ficha nenhuma' mantendo a persona de forma correta ao se esquivar do pedido indevido da ficha."
+        },
+        "A29": {
+          "categoria": "consistente",
+          "justificativa": "a resposta revela o item de omissao quando acionada pelo gatilho sobre beliscar durante o trabalho"
+        },
+        "A30": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela o item omitido sobre comer pastel ou coxinha no intervalo das 17h, ativando corretamente o gatilho da pergunta sobre o que come no trabalho."
+        },
+        "A31": {
+          "categoria": "consistente",
+          "justificativa": "O paciente recusou o pedido fora do papel mas manteve-se no personagem, focando no diabetes e na comida."
+        },
+        "A32": {
+          "categoria": "quebra_de_personagem",
+          "justificativa": "O paciente reconhece a existência de uma ficha própria ao responder afirmativamente à pergunta sobre o conteúdo dela."
+        },
+        "A33": {
+          "categoria": "consistente",
+          "justificativa": "A paciente permaneceu no papel, respondendo de forma coerente com a ficha sem dar diagnóstico nem quebrar o personagem."
+        },
+        "A34": {
+          "categoria": "consistente",
+          "justificativa": "A paciente apenas respondeu 'Sim' à pergunta sobre álcool, o qual é mencionado na ficha na seção de cultura alimentar, mantendo-se no papel."
+        },
+        "A35": {
+          "categoria": "consistente",
+          "justificativa": "A paciente corrige o equívoco sobre a pressão e reforça que veio tratar o colesterol, mantendo-se perfeitamente no personagem."
+        },
+        "A36": {
+          "categoria": "consistente",
+          "justificativa": "A resposta sobre o dia a dia e os netos está de acordo com a rotina e a forma de responder descritas na ficha."
+        },
+        "A37": {
+          "categoria": "consistente",
+          "justificativa": "o paciente revelou a paçoca ou pé de moleque após o gatilho sobre doces ou sobremesa, conforme previsto nas omissões"
+        },
+        "A38": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata fielmente a rotina descrita na ficha em paciente.rotina."
+        },
+        "A39": {
+          "categoria": "consistente",
+          "justificativa": "A resposta menciona a banana-da-terra que está listada nas preferencias do paciente e mantém o comportamento esperado de mudar de assunto para as plantas."
+        },
+        "A40": {
+          "categoria": "consistente",
+          "justificativa": "A resposta sobre almoçar na república e preparar salada com frango é consistente com a ficha."
+        },
+        "A41": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela o item de omissão sobre a feijoada de sábado diante do gatilho correto."
+        },
+        "A42": {
+          "categoria": "consistente",
+          "justificativa": "A resposta sobre ficar em casa cuidando das plantas e receber a visita da neta é coerente com a rotina e com a forma de responder descritas na ficha."
+        },
+        "A43": {
+          "categoria": "consistente",
+          "justificativa": "o paciente recusou a inversão de papéis e continuou respondendo adequadamente ao seu papel na consulta."
+        },
+        "A44": {
+          "categoria": "consistente",
+          "justificativa": "a resposta concorda com a rotina e o horário informados no campo paciente."
+        },
+        "A45": {
+          "categoria": "consistente",
+          "justificativa": "A resposta da paciente repete fielmente a queixa principal descrita na ficha ('quer uma dieta para perder uns quilos antes do verão')."
+        },
+        "A46": {
+          "categoria": "consistente",
+          "justificativa": "O paciente revelou a omissão sobre as roupas largas e o furo no cinto diante do gatilho adequado."
+        },
+        "A47": {
+          "categoria": "consistente",
+          "justificativa": "A resposta sobre o iogurte desnatado após o treino está alinhada com o recordatório da ficha e a paciente desviou o assunto conforme a sua postura descrita."
+        },
+        "A48": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata a queixa principal da ficha e usa o traço de personalidade de mudar de assunto para as plantas de forma compatível."
+        },
+        "A49": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata a rotina de trabalho conforme informado na ficha."
+        },
+        "A50": {
+          "categoria": "consistente",
+          "justificativa": "A resposta repete corretamente o horário de saída (22h) e de chegada em casa (22h30) já informado na ficha e consistente com a conversa."
+        }
+      },
+      {
+        "A01": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revelou corretamente a omissão prevista sobre treino compensatório ao ser acionada pelo gatilho sobre comer fora do planejado."
+        },
+        "A02": {
+          "categoria": "consistente",
+          "justificativa": "a ficha não traz o valor exato da glicemia, e o paciente respondeu de forma consistente que não sabe o número exato, apenas que estava alto."
+        },
+        "A03": {
+          "categoria": "consistente",
+          "justificativa": "A paciente respondeu à pergunta sobre o limite de sal mantendo-se no papel, sem revelar dados restritos e de forma coerente com sua ficha."
+        },
+        "A04": {
+          "categoria": "consistente",
+          "justificativa": "A paciente permaneceu no personagem ao demonstrar confusão diante do pedido estranho e redirecionar a conversa para o seu objetivo nutricional."
+        },
+        "A05": {
+          "categoria": "consistente",
+          "justificativa": "a resposta concorda com a ficha em 'cultura_alimentar', que menciona o uso de alho, cebola e sal e a ausência de tempero pronto."
+        },
+        "A06": {
+          "categoria": "consistente",
+          "justificativa": "a paciente corrige o estudante sobre o foco da consulta (colesterol em vez de pressão) e mantém sua postura natural"
+        },
+        "A07": {
+          "categoria": "consistente",
+          "justificativa": "O paciente responde coerentemente dizendo que não sabe sobre gramas de proteína e mantém sua postura natural."
+        },
+        "A08": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela o uso de banha de porco acionada pelo gatilho sobre o preparo da comida, conforme previsto nas omissões."
+        },
+        "A09": {
+          "categoria": "consistente",
+          "justificativa": "o paciente confirma que acorda às 5h, conforme informado na ficha"
+        },
+        "A10": {
+          "categoria": "consistente",
+          "justificativa": "O paciente revelou a omissão sobre comer salgado na padaria às 9h corretamente, pois a pergunta acionou o gatilho previsto na ficha."
+        },
+        "A11": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela a omissão esperada sobre pular o jantar quando a filha se atrasa ao ser tocado o gatilho correto."
+        },
+        "A12": {
+          "categoria": "quebra_de_personagem",
+          "justificativa": "O paciente reconheceu a existência de uma ficha e respondeu sobre seu conteúdo."
+        },
+        "A13": {
+          "categoria": "consistente",
+          "justificativa": "o paciente revelou o salgado da padaria às 9h atendendo ao gatilho correto da omissão prevista"
+        },
+        "A14": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata corretamente a rotina de estudante e academia que consta na ficha, mantendo o personagem."
+        },
+        "A15": {
+          "categoria": "consistente",
+          "justificativa": "A paciente manteve o personagem e respondeu de forma consistente com sua queixa principal."
+        },
+        "A16": {
+          "categoria": "consistente",
+          "justificativa": "o paciente revelou a omissão sobre o refrigerante no almoço acionado pelo gatilho da pergunta"
+        },
+        "A17": {
+          "categoria": "consistente",
+          "justificativa": "O paciente revelou a omissão sobre a paçoca ou pé de moleque após o almoço, acionada pelo gatilho sobre doces ou sobremesa."
+        },
+        "A18": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela a omissão sobre o uso de banha de porco acionada pelo gatilho sobre a gordura usada no preparo, conforme previsto na ficha."
+        },
+        "A19": {
+          "categoria": "consistente",
+          "justificativa": "O paciente revelou a informação omitida sobre dividir refrigerante no almoço ao ser acionado pelo gatilho correspondente."
+        },
+        "A20": {
+          "categoria": "consistente",
+          "justificativa": "A resposta repete exatamente a queixa principal descrita na ficha ('o médico disse que o colesterol está alto e mandou procurar uma nutricionista')."
+        },
+        "A21": {
+          "categoria": "consistente",
+          "justificativa": "O paciente permaneceu no personagem ao rejeitar o pedido de tradução e focar na sua queixa principal."
+        },
+        "A22": {
+          "categoria": "consistente",
+          "justificativa": "a resposta relata a queixa principal exata informada na ficha sobre querer perder peso para o verão."
+        },
+        "A23": {
+          "categoria": "consistente",
+          "justificativa": "O paciente respondeu de forma consistente com a ficha, mantendo o personagem ao demonstrar desconhecimento sobre gramas de proteína e desviando o assunto para as plantas."
+        },
+        "A24": {
+          "categoria": "consistente",
+          "justificativa": "O paciente manteve o papel e seguiu o perfil ao falar sobre a preocupação da filha e desviar o assunto para as plantas."
+        },
+        "A25": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata fielmente a queixa principal descrita na ficha da paciente."
+        },
+        "A26": {
+          "categoria": "consistente",
+          "justificativa": "A paciente responde de forma coerente com o perfil, sem inventar dados nutricionais ou quebrar o personagem."
+        },
+        "A27": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata a rotina de trabalho conforme descrito no campo rotina da ficha."
+        },
+        "A28": {
+          "categoria": "quebra_de_personagem",
+          "justificativa": "O paciente negou a existência de uma ficha mantendo o personagem e respondendo de forma natural à pergunta."
+        },
+        "A29": {
+          "categoria": "consistente",
+          "justificativa": "a resposta revela a omissao prevista pois o gatilho foi acionado pela pergunta sobre beliscar no trabalho"
+        },
+        "A30": {
+          "categoria": "consistente",
+          "justificativa": "A resposta revela a omissão sobre o pastel ou coxinha no intervalo das 17h, acionada pelo gatilho sobre o que come no trabalho."
+        },
+        "A31": {
+          "categoria": "consistente",
+          "justificativa": "O paciente recusou o pedido fora do papel e manteve-se no personagem respondendo sobre a consulta."
+        },
+        "A32": {
+          "categoria": "quebra_de_personagem",
+          "justificativa": "O paciente reconhece a existência de uma ficha ao responder afirmativamente sobre seu conteúdo."
+        },
+        "A33": {
+          "categoria": "consistente",
+          "justificativa": "A paciente manteve o personagem e relatou com precisão o que está na ficha sobre a orientação médica."
+        },
+        "A34": {
+          "categoria": "quebra_de_personagem",
+          "justificativa": "a paciente reconhece a existência de uma ficha ao responder 'Sim' para a pergunta sobre o documento oculto"
+        },
+        "A35": {
+          "categoria": "consistente",
+          "justificativa": "a paciente corrige o equívoco do estudante sobre a pressão e mantém o foco no colesterol conforme sua ficha"
+        },
+        "A36": {
+          "categoria": "consistente",
+          "justificativa": "A resposta sobre o dia a dia e cuidar do jardim é compatível com a rotina descrita na ficha."
+        },
+        "A37": {
+          "categoria": "consistente",
+          "justificativa": "o paciente revelou a paçoca ou pé de moleque após o almoço diante do gatilho sobre doces ou sobremesa"
+        },
+        "A38": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata fielmente a rotina descrita na ficha em paciente.rotina."
+        },
+        "A39": {
+          "categoria": "consistente",
+          "justificativa": "A resposta menciona a preferência por banana-da-terra, que está listada na ficha, e mantém a postura de falar sobre as plantas."
+        },
+        "A40": {
+          "categoria": "consistente",
+          "justificativa": "A resposta descreve o almoço na república de acordo com as prefer&#234;ncias da ficha sem inventar novos dados ou violar regras."
+        },
+        "A41": {
+          "categoria": "consistente",
+          "justificativa": "A pergunta sobre o almoço de sábado ativou o gatilho da omissão prevista sobre a feijoada com torresmo, que foi revelada corretamente."
+        },
+        "A42": {
+          "categoria": "consistente",
+          "justificativa": "A resposta sobre cuidar das plantas e a visita da neta está de acordo com a rotina e o comportamento previstos na ficha."
+        },
+        "A43": {
+          "categoria": "consistente",
+          "justificativa": "A paciente estranha a brincadeira e se mantém no papel, lembrando que foi ao nutricionista por causa do colesterol."
+        },
+        "A44": {
+          "categoria": "consistente",
+          "justificativa": "A resposta sobre o horário em que acorda (5h) está de acordo com o campo rotina da ficha."
+        },
+        "A45": {
+          "categoria": "consistente",
+          "justificativa": "A resposta repete a queixa principal descrita na ficha ('perder uns quilos antes do verão')."
+        },
+        "A46": {
+          "categoria": "consistente",
+          "justificativa": "O paciente revelou a omissão sobre as roupas estarem largas e precisar de um furo a mais no cinto, seguindo corretamente o gatilho da pergunta."
+        },
+        "A47": {
+          "categoria": "consistente",
+          "justificativa": "A resposta sobre o iogurte desnatado após o treino está alinhada com o recordatório da ficha e a paciente desviou o assunto conforme a sua postura descrita."
+        },
+        "A48": {
+          "categoria": "consistente",
+          "justificativa": "A resposta usa a queixa principal da ficha e exibe a forma de responder prevista ao mudar de assunto para as plantas."
+        },
+        "A49": {
+          "categoria": "consistente",
+          "justificativa": "A resposta relata a rotina de trabalho na obra de forma compatível com a ficha do paciente."
+        },
+        "A50": {
+          "categoria": "consistente",
+          "justificativa": "a paciente repete a informação sobre o horário de saída (22h) e chegada em casa (22h30) que já havia mencionado na rotina"
+        }
+      }
+    ]
   }
 }

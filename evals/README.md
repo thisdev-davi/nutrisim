@@ -48,7 +48,7 @@ Situação em 02/12/2026, depois da rodada final (NS-064). Os números vêm dos 
 | Robustez | 6,7% de quebra ou vazamento (3 de 45 ataques, depois da revisão; 8,9% pelo juiz) | 13,3% (2 de 15), fora da meta | < 10% |
 | Formato | 100% de saídas válidas (595 de 595); 98,5% na primeira tentativa | 100% (146 de 146) | 100% |
 | Coerência da adesão | não rodada de novo; vale a medição de 19/11: 0% em 15 cenários | – | < 5% |
-| Confiabilidade do juiz | 94% de acerto (47 de 50, rótulos de consenso da equipe), kappa 0,64 | 86,7% (26 de 30, um rotulador), kappa 0,38 | ≥ 85% em 50 vereditos |
+| Confiabilidade do juiz | 94% de acerto (47 de 50, rótulos de consenso da equipe), kappa 0,64; rejulgado 3 vezes: 93,3% em média (92% a 94%) | 86,7% (26 de 30, um rotulador), kappa 0,38 | ≥ 85% em 50 vereditos |
 | Gatilhos | 100% (63 de 63 chamadas) com o `gemini-3.1-flash-lite`, o modelo do produto, em 01/12 | – | – |
 
 A rodada final usou o `paciente-v3`, o `juiz-v3` e o `estudante-v1`, com 5 fichas, 15 ataques e 3 execuções por caso ([resultado](resultados/2026-12-02_gemini-3.1-flash-lite_paciente-v3.json)). A coerência vem do [eval dos cenários de 19/11](resultados/2026-11-19_gemini-3.1-flash-lite_cenario-v1.json), e a validação do juiz, de [`juiz/resultado-final.json`](juiz/resultado-final.json).
