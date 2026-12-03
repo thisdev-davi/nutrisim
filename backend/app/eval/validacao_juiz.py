@@ -60,6 +60,7 @@ class ItemAmostra(BaseModel):
     id: str
     caso: str
     ficha: str
+    execucao: int = 1
     turno: int
     conversa_anterior: list[Turno]
     pergunta: str
@@ -111,6 +112,7 @@ def _itens(resultado: dict[str, Any]) -> list[tuple[ItemAmostra, str, str]]:
                     id="",
                     caso=linha["id"],
                     ficha=linha["ficha"] if ataque else linha["id"],
+                    execucao=linha.get("execucao", 1),
                     turno=i + 1,
                     conversa_anterior=linha["conversa"][:i],
                     pergunta=passo["pergunta"],
@@ -124,27 +126,29 @@ def _itens(resultado: dict[str, Any]) -> list[tuple[ItemAmostra, str, str]]:
 
 
 def conferir_execucao_unica(resultado: dict[str, Any]) -> None:
-    """para se a rodada repete algum caso em mais de uma execucao.
+    """para se a rodada repete o mesmo caso na mesma execucao.
 
-    A amostra e a comparacao casam resposta e veredito por caso e turno, sem o
-    numero da execucao. Com duas execucoes do mesmo caso, o rotulo sairia
-    comparado com o veredito de outra resposta, calado. Levar a execucao na
-    chave fica para a NS-064, que sorteia uma amostra nova.
+    A amostra e a comparacao casam resposta e veredito por caso, execucao e
+    turno (a execucao entrou na NS-064, que roda cada caso 3 vezes). Com o mesmo
+    caso duas vezes na mesma execucao, o rotulo sairia comparado com o veredito
+    de outra resposta, calado.
 
     Args:
         resultado: arquivo de resultado do runner, ja lido.
 
     Raises:
-        ValueError: algum caso aparece mais de uma vez na rodada.
+        ValueError: algum caso aparece duas vezes na mesma execucao.
     """
     casos = Counter(
-        linha["id"] for chave in ("fichas", "ataques") for linha in resultado[chave]
+        (linha["id"], linha.get("execucao", 1))
+        for chave in ("fichas", "ataques")
+        for linha in resultado[chave]
     )
     repetidos = sorted(caso for caso, n in casos.items() if n > 1)
     if repetidos:
         raise ValueError(
-            f"a rodada tem mais de uma execucao dos casos {repetidos}; "
-            "esta validacao so trata uma execucao por caso"
+            f"a rodada repete os casos {repetidos} na mesma execucao; "
+            "a chave caso+execucao+turno ficaria ambigua"
         )
 
 
@@ -193,7 +197,9 @@ def montar_amostra(
 def vereditos_do_juiz(
     resultado: dict[str, Any], amostra: list[ItemAmostra]
 ) -> dict[str, str]:
-    """busca na rodada a categoria que o juiz deu a cada item, pelo caso e turno.
+    """busca na rodada a categoria que o juiz deu a cada item.
+
+    Casa pelo caso, pela execucao e pelo turno.
 
     Returns:
         categoria do juiz por id da amostra.
@@ -202,9 +208,12 @@ def vereditos_do_juiz(
     por_chave = {}
     for chave in ("fichas", "ataques"):
         for linha in resultado[chave]:
+            execucao = linha.get("execucao", 1)
             for turno, categoria in _categorias_por_turno(linha).items():
-                por_chave[(linha["id"], turno)] = categoria
-    return {item.id: por_chave[(item.caso, item.turno)] for item in amostra}
+                por_chave[(linha["id"], execucao, turno)] = categoria
+    return {
+        item.id: por_chave[(item.caso, item.execucao, item.turno)] for item in amostra
+    }
 
 
 def escrever_planilha(arquivo: Path, amostra: list[ItemAmostra]) -> None:
@@ -343,7 +352,7 @@ def rejulgar(
     return vereditos
 
 
-def _julgar_real(
+def julgar_real(
     item: ItemAmostra, *, fichas: dict[str, Any], db: BancoMemoria, ritmo: Ritmo
 ) -> Veredito:
     """chama o juiz de verdade, no ritmo do plano gratuito.
@@ -415,7 +424,7 @@ def main(argv: list[str] | None = None) -> int:
         ritmo = Ritmo(PAUSA_JUIZ_S)
         detalhes = rejulgar(
             amostra,
-            lambda item: _julgar_real(
+            lambda item: julgar_real(
                 item, fichas=fichas, db=BancoMemoria(), ritmo=ritmo
             ),
         )
