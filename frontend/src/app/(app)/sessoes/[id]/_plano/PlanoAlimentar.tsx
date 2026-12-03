@@ -173,6 +173,8 @@ function Editor({ sessaoId, calculado }: { sessaoId: string; calculado: Plano | 
                             max={2000}
                             value={item.gramas || ""}
                             aria-invalid={!valida(item.gramas)}
+                            // o type=number deixa passar "-" e "1e3"
+                            onBeforeInput={(e) => /[^0-9.,]/.test((e.nativeEvent as InputEvent).data ?? "") && e.preventDefault()}
                             onChange={(e) => trocar((itens) => itens.map((x, k) => (k === ii ? { ...x, gramas: Number(e.target.value) } : x)))}
                             className={`w-20 h-11 md:h-8 px-2 border rounded-md bg-surface text-fg text-right text-[16px] md:text-[14px] focus-visible:outline-offset-0 ${valida(item.gramas) ? "border-line-strong" : "border-danger"}`}
                           />

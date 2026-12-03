@@ -23,6 +23,7 @@ function TrilhaSessao({ id }: { id: string }) {
 
 function trilhaDe(pathname: string) {
   if (pathname === "/caso/novo") return "Nova sessão";
+  if (pathname === "/historico") return "Histórico";
   if (pathname.startsWith("/sessoes/")) return <TrilhaSessao id={pathname.split("/")[2]} />;
   return null;
 }
@@ -32,18 +33,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const trilha = trilhaDe(pathname);
   const gaveta = useRef<HTMLDialogElement>(null);
-  const [recolhida, setRecolhida] = useState(false);
+  // na sessao a lateral comeca recolhida: o chat divide a largura com as anotacoes
+  const emSessao = pathname.startsWith("/sessoes/");
+  const chave = emSessao ? `${CHAVE_RECOLHIDA}-sessao` : CHAVE_RECOLHIDA;
+  const [recolhida, setRecolhida] = useState(emSessao);
 
   const { usuario } = useAuth();
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRecolhida(localStorage.getItem(CHAVE_RECOLHIDA) === "1");
-  }, []);
+    setRecolhida((localStorage.getItem(chave) ?? (emSessao ? "1" : "0")) === "1");
+  }, [chave, emSessao]);
 
   function alternarLateral() {
     setRecolhida(!recolhida);
-    localStorage.setItem(CHAVE_RECOLHIDA, recolhida ? "0" : "1");
+    localStorage.setItem(chave, recolhida ? "0" : "1");
   }
 
   // fecha ao clicar fora (no backdrop) ou em qualquer link da gaveta
