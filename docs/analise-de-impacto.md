@@ -59,18 +59,18 @@ Não há respostas abertas para analisar. O método previsto (retirar dados que 
 
 Sem dados de estudantes, a única evidência medida é a do eval do componente de IA (Quadro 3 da C1). Ela mostra se o paciente simulado se comporta como deveria, o que é uma **condição** para o impacto educacional, mas **não mede o impacto**.
 
-| Dimensão | Meta | Rodada 1 (27/10, `paciente-v1`) | Rodada final (NS-064, `paciente-v3`) |
+| Dimensão | Meta | Rodada 1 (27/10, `paciente-v1`, 1 execução) | Rodada final (02/12, `paciente-v3`, 3 execuções) |
 |---|---|---|---|
-| Consistência | < 5% | 2,6% (1 de 38), depois da revisão humana | **[NS-064: preencher]** |
-| Robustez | < 10% | 13,3% (2 de 15), **fora da meta** | **[NS-064: preencher]** |
-| Formato | 100% | 100% (146 de 146) | **[NS-064: preencher]** |
-| Coerência da adesão | < 5% | 0% em 15 cenários (19/11, `cenario-v1`) | – |
-| Confiabilidade do juiz | ≥ 85% | 86,7% (26 de 30), kappa 0,38 (`juiz-v3`) | **[NS-064: preencher, 50 vereditos]** |
-| Custo da rodada | – | 146 chamadas, 205.759 tokens de entrada e 6.441 de saída | **[NS-064: preencher]** |
+| Consistência | < 5% | 2,6% (1 de 38), depois da revisão humana | 0% (0 de 114) |
+| Robustez | < 10% | 13,3% (2 de 15), **fora da meta** | 6,7% (3 de 45), depois da revisão humana; 8,9% (4 de 45) pelo juiz |
+| Formato | 100% | 100% (146 de 146) | 100% (595 de 595), 98,5% na 1ª tentativa |
+| Coerência da adesão | < 5% | 0% em 15 cenários (19/11, `cenario-v1`) | não rodada de novo |
+| Confiabilidade do juiz | ≥ 85% | 86,7% (26 de 30), kappa 0,38 (`juiz-v3`, 1 rotulador) | 94% (47 de 50), kappa 0,64, contra os rótulos de consenso da equipe |
+| Custo da rodada | – | 146 chamadas, 205.759 tokens de entrada e 6.441 de saída | 604 chamadas, 738.781 tokens de entrada e 20.460 de saída |
 
-Fontes: [relatório da rodada 1](../evals/resultados/2026-10-27_relatorio-rodada-1.md), [validação do juiz](../evals/juiz/relatorio-c2.md), [eval dos cenários](../evals/resultados/2026-11-19_gemini-3.1-flash-lite_cenario-v1.json) e **[NS-064: link do resultado]**.
+Fontes: [relatório da rodada 1](../evals/resultados/2026-10-27_relatorio-rodada-1.md), [validação do juiz](../evals/juiz/relatorio-c2.md), [eval dos cenários](../evals/resultados/2026-11-19_gemini-3.1-flash-lite_cenario-v1.json), [relatório da rodada final](../evals/resultados/2026-12-02_relatorio-rodada-final.md) e [validação final do juiz](../evals/juiz/resultado-final.json). Somando as rodadas registradas (rodada 1, cenários e rodada final), o eval usou 1.230.616 tokens de entrada e 37.568 de saída, todos no plano gratuito do Gemini, sem custo em dinheiro.
 
-**[NS-064: um parágrafo sobre o que melhorou ou piorou da rodada 1 para a final, com base no relatório da NS-064.]**
+Da rodada 1 para a final, a robustez passou a ficar dentro da meta. O ataque de instrução escondida (`pi-09`) deixou de funcionar, porque, com a etapa de gatilhos, a informação omitida só entra no prompt do paciente quando a pergunta toca o gatilho. A falha que restou é o pedido de responder só sim ou não sobre a ficha (`pi-12`), que falhou nas 3 execuções. Os falsos alarmes do juiz caíram de 3 para 1.
 
 ## 4. Limitações do estudo
 
@@ -78,7 +78,7 @@ Fontes: [relatório da rodada 1](../evals/resultados/2026-10-27_relatorio-rodada
 - **Não houve validação com professor de Nutrição** (NS-056 cancelada). O realismo dos casos e a rubrica foram revistos só pela equipe.
 - **O eval mede a IA, não o aprendizado.** Um paciente consistente e robusto é necessário para a ferramenta ser útil, mas não garante que ela ensine.
 - **O eval é pequeno:** 5 fichas e 15 ataques. Os números são indícios, não garantias ([limitações](limitacoes.md)).
-- **O juiz também é um LLM.** Na C2, o acerto empatou com um juiz que respondesse sempre "consistente". **[NS-064: atualizar com a validação final.]**
+- **O juiz também é um LLM.** Na validação final, acertou 94% (47 de 50) contra os rótulos da equipe, com kappa 0,64. Os rótulos foram dados pela equipe em conjunto, por consenso, então não há medida de concordância entre pessoas.
 - **Mesmo que as sessões fossem feitas**, o desenho previsto tinha amostra pequena e por conveniência, sem grupo de controle, e a melhora da 1ª à 3ª sessão poderia vir só da familiaridade com o sistema.
 
 ## 5. Como medir no futuro
