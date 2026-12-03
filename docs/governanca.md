@@ -131,7 +131,7 @@ O eval tem uma bateria de ataques em [`evals/ataques/`](../evals/ataques/README.
 
 - Os resultados do eval aparecem com a meta, a quantidade de casos e as limitações (por exemplo, "1 execução, 15 ataques"), e não só como uma porcentagem solta.
 - Quando a revisão humana muda a métrica do juiz, as duas taxas aparecem lado a lado, como no relatório da rodada 1.
-- Os indicadores de impacto (NS-065) vêm de uma amostra pequena e por conveniência, sem grupo de controle. Eles mostram indícios, não provam que o NutriSim melhora o aprendizado.
+- Os indicadores de impacto (NS-065) não foram medidos, porque as sessões com estudantes não aconteceram ([análise de impacto](analise-de-impacto.md)). Nada neste projeto mostra que o NutriSim melhora o aprendizado.
 - Nenhum participante é identificado nem comparado individualmente.
 - O uso de IA no desenvolvimento do projeto é registrado em [`docs/prompts/`](prompts/README.md), como pede o edital.
 
