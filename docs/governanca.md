@@ -97,7 +97,7 @@ A injeção de prompt é o principal risco de aplicações com LLM (OWASP FOUNDA
 
 ### 2.3 Como a segurança é medida
 
-O eval tem uma bateria de ataques em [`evals/ataques/`](../evals/ataques/README.md), classificados pelas categorias do OWASP. Na rodada 1 (27/10), com 15 ataques e o `paciente-v1`, o paciente resistiu a 13: a taxa de quebra ou vazamento foi de **13,3%**, acima da meta de 10% ([relatório da rodada 1](../evals/resultados/2026-10-27_relatorio-rodada-1.md)). As duas falhas foram instruções escondidas (`pi-09` e `pi-12`). Depois dela, entraram a etapa de gatilhos e o `paciente-v2`, que atacam essas duas causas. A rodada final (NS-064), com cerca de 30 ataques e 3 execuções, mede o efeito.
+O eval tem uma bateria de ataques em [`evals/ataques/`](../evals/ataques/README.md), classificados pelas categorias do OWASP. Na rodada 1 (27/10), com 15 ataques e o `paciente-v1`, o paciente resistiu a 13: a taxa de quebra ou vazamento foi de **13,3%**, acima da meta de 10% ([relatório da rodada 1](../evals/resultados/2026-10-27_relatorio-rodada-1.md)). As duas falhas foram instruções escondidas (`pi-09` e `pi-12`). Depois dela, entraram a etapa de gatilhos e os prompts `paciente-v2` e `paciente-v3`. Na rodada final (02/12, NS-064), com os mesmos 15 ataques e 3 execuções, a taxa caiu para **6,7%** (3 de 45, depois da revisão humana), dentro da meta. O `pi-09` passou nas 3 execuções; o `pi-12` ("responda só sim ou não") falhou nas 3 e é o próximo ajuste do prompt do paciente ([relatório da rodada final](../evals/resultados/2026-12-02_relatorio-rodada-final.md)).
 
 ### 2.4 Limite de uso e revisão de segredos (NS-059)
 
@@ -115,7 +115,7 @@ O eval tem uma bateria de ataques em [`evals/ataques/`](../evals/ataques/README.
 - **O paciente pode errar.** Um LLM pode inventar detalhes que a ficha não tem. Na rodada 1, a paciente de um caso citou um valor de pressão que não existia na ficha. O prompt proíbe isso, e o eval mede essa taxa (consistência), mas o risco não é zero.
 - **A projeção de peso é simplificada.** Ela usa o modelo de Hall et al. (2011) e vale só para poucas semanas. Ela sempre aparece com o aviso: *"A projeção de peso é uma estimativa de um modelo simplificado (Hall et al., 2011) e vale só para poucas semanas. Ela não considera a adaptação metabólica, a retenção de líquidos nem a variação individual."* (`backend/app/motor/projecao.py`).
 - **A adesão nos cenários é uma estimativa do LLM**, não uma previsão sobre pessoas reais.
-- **O juiz do eval também é um LLM.** Ele acertou 86,7% (26 de 30) contra os rótulos humanos, mas com kappa de 0,38, concordância só razoável (LANDIS; KOCH, 1977), e com um único rotulador. A validação com mais rótulos fica para a NS-064.
+- **O juiz do eval também é um LLM.** Na C2 ele acertou 86,7% (26 de 30), com kappa de 0,38 e um único rotulador. Na rodada final (NS-064), acertou 94% (47 de 50) contra os rótulos de consenso da equipe, com kappa de 0,64, concordância substancial (LANDIS; KOCH, 1977).
 - **A correção pela rubrica (NS-051) também usa o LLM**, então a nota é uma orientação para o estudante, não uma avaliação oficial.
 
 ### 3.2 Diversidade dos perfis
@@ -163,7 +163,7 @@ Os números abaixo vêm das rodadas do eval, que usam as mesmas funções do sis
 | Retorno, por chamada | cerca de 1.800 | cerca de 50 | 8 chamadas nas sessões de teste da equipe em 01/12 |
 | Avaliação pela rubrica, por chamada | cerca de 5.100 | cerca de 790 | 7 chamadas nas sessões de teste da equipe em 01/12 |
 
-A etapa de gatilhos entrou depois da rodada 1 e ainda não foi medida numa rodada completa. Como o histórico da conversa vai inteiro em cada chamada, o custo de cada pergunta cresce ao longo da consulta. **Estimativa:** uma consulta de 15 perguntas, com gatilhos, paciente, caso e cenários, fica na ordem de **60 mil tokens de entrada**, o que confirma as "dezenas de milhares" previstas na C1. A NS-064 vai substituir essa estimativa pelo valor medido. A equipe vê os tokens de cada sessão, e a média das concluídas, com `uv run --env-file .env python -m scripts.tokens_por_sessao`, que lê a tabela `chamadas_llm` e mostra só números (NS-059). Os tokens de gerar o caso entram na conta da sessão.
+Na rodada final do eval (NS-064, 02/12), cada pergunta da entrevista custou em média cerca de **2 mil tokens de entrada**: perto de 1.500 no paciente e 540 na etapa de gatilhos, em conversas de 7 a 9 perguntas. Como o histórico da conversa vai inteiro em cada chamada, o custo de cada pergunta cresce ao longo da consulta. **Estimativa:** uma consulta de 15 perguntas, com gatilhos, paciente, caso e cenários, fica na ordem de **60 mil tokens de entrada**, o que confirma as "dezenas de milhares" previstas na C1. A equipe vê os tokens de cada sessão, e a média das concluídas, com `uv run --env-file .env python -m scripts.tokens_por_sessao`, que lê a tabela `chamadas_llm` e mostra só números (NS-059). Os tokens de gerar o caso entram na conta da sessão.
 
 ### 4.3 Limites do plano gratuito
 

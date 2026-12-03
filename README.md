@@ -43,7 +43,7 @@ Situação em 01/12/2026, na branch `desenvolvimento`, onde o merge é validado 
 | Histórico e evolução da nota | pronto | pronto |
 
 - **Testes:** 363 testes automatizados no backend, com o LLM substituído por respostas fixas, e testes de componentes com Jest no frontend. Os testes de ponta a ponta com Playwright (NS-060) ainda não existem.
-- **Eval:** harness com 5 fichas, 15 ataques de prompt injection e um juiz validado contra rótulos humanos. Os resultados já medidos, com as metas, estão em [`evals/README.md`](evals/README.md#o-que-já-foi-medido). Uma das metas, a de robustez, ainda não foi atingida; a rodada final (NS-064) mede o efeito do que entrou depois.
+- **Eval:** harness com 5 fichas, 15 ataques de prompt injection e um juiz validado contra rótulos humanos. Os resultados já medidos, com as metas, estão em [`evals/README.md`](evals/README.md#o-que-já-foi-medido). Na rodada final (NS-064, 02/12), todas as metas medidas ficaram dentro: consistência 0%, robustez 6,7%, formato 100% e acerto do juiz 94%.
 - **Limitações:** a cota do Gemini limita quantos estudantes usam ao mesmo tempo e a projeção de peso vale só para poucas semanas. A lista completa está em [`docs/limitacoes.md`](docs/limitacoes.md).
 
 ## Como rodar
